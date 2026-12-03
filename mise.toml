@@ -1,0 +1,30 @@
+[tools]
+node = "26.14.0"
+
+[tasks.install]
+description = "Install dependencies from the root lockfile"
+run = "npm ci"
+
+[tasks."dev:api"]
+description = "Run the Fastify API in watch mode"
+run = "npm run dev --workspace=@ai-calendar/api"
+
+[tasks."dev:web"]
+description = "Run the Vite frontend"
+run = "npm run dev --workspace=@ai-calendar/web"
+
+[tasks.dev]
+description = "Run the API and frontend together"
+depends = ["dev:api", "dev:web"]
+
+[tasks.build]
+description = "Build all workspaces"
+run = "npm run build --workspaces --if-present"
+
+[tasks.typecheck]
+description = "Type-check all workspaces"
+run = "npm run typecheck --workspaces --if-present"
+
+[tasks."start:api"]
+description = "Run the compiled API"
+run = "npm run start --workspace=@ai-calendar/api"
