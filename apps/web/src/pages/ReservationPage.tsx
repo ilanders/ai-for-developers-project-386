@@ -1,6 +1,6 @@
 import { Container, Paper, Stack, Text, Title } from '@mantine/core'
 
-function BookingPage() {
+function ReservationPage() {
   return (
     <Container size="sm" py="xl">
       <Paper withBorder p="xl" radius="lg">
@@ -13,4 +13,4 @@ function BookingPage() {
   )
 }
 
-export default BookingPage
+export default ReservationPage

@@ -9,7 +9,7 @@ const renderApp = (path = '/') => {
 }
 
 describe('App', () => {
-  it('introduces the service and links to booking', () => {
+  it('introduces the service and links to reservation creation', () => {
     renderApp()
 
     const hero = screen.getByRole('region', { name: 'Найдите время для разговора' })
@@ -26,7 +26,7 @@ describe('App', () => {
     )
   })
 
-  it('explains the booking steps and repeats the call to action', () => {
+  it('explains the reservation steps and repeats the call to action', () => {
     renderApp()
 
     expect(screen.getByRole('heading', { name: 'Как записаться', level: 2 })).toBeTruthy()
@@ -42,7 +42,7 @@ describe('App', () => {
     expect(screen.getAllByRole('link', { name: 'Выбрать время' })).toHaveLength(2)
   })
 
-  it('opens booking from a call to action and on direct navigation', () => {
+  it('opens the reservation page from a call to action and on direct navigation', () => {
     const { unmount } = renderApp()
 
     fireEvent.click(screen.getAllByRole('link', { name: 'Выбрать время' })[0])
