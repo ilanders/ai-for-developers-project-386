@@ -7,8 +7,6 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'Каркас приложения' })).toBeTruthy()
-    expect(
-      screen.getByText('Frontend на React, Vite и Mantine готов к разработке.'),
-    ).toBeTruthy()
+    expect(screen.getByText('Frontend на React, Vite и Mantine готов к разработке.')).toBeTruthy()
   })
 })

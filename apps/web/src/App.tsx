@@ -7,9 +7,7 @@ function App() {
         <Paper withBorder p="xl" radius="md">
           <Stack gap="sm">
             <Title order={1}>Каркас приложения</Title>
-            <Text c="dimmed">
-              Frontend на React, Vite и Mantine готов к разработке.
-            </Text>
+            <Text c="dimmed">Frontend на React, Vite и Mantine готов к разработке.</Text>
           </Stack>
         </Paper>
       </Container>

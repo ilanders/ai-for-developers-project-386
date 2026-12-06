@@ -1,1 +1,1 @@
-npx --no -- commitlint --edit "$1"
+mise exec -- npm run lint:commit-message -- --edit "$1"
