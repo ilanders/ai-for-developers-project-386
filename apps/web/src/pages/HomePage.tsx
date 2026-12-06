@@ -33,7 +33,7 @@ function HomePage() {
                 Найдите время для разговора
               </Title>
               <Text className={classes.heroDescription} size="xl" ta="center">
-                Выберите тип встречи и удобное свободное время. Регистрация не нужна
+                Выберите тип встречи и удобное свободное время. Регистрация не&nbsp;нужна
               </Text>
               <Button component={Link} to="/booking" size="lg">
                 Выбрать время
