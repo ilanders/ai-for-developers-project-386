@@ -9,11 +9,23 @@
   },
   "packageManager": "npm@11.21.3",
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "build": "npm run build --workspaces",
+    "check": "npm run test && npm run lint && npm run typecheck && npm run build",
+    "lint": "npm run lint --workspaces",
+    "prepare": "husky",
+    "test": "npm run test --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@types/node": "^26.6.11",
+    "husky": "9.1.7",
+    "oxlint": "1.94.0",
     "typescript": "6.0.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
   }
 }

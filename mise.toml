@@ -13,6 +13,18 @@ run = "npm run dev --workspace=@ai-calendar/api"
 description = "Run the Vite frontend"
 run = "npm run dev --workspace=@ai-calendar/web"
 
+[tasks.test]
+description = "Run all workspace tests"
+run = "npm test"
+
+[tasks.lint]
+description = "Lint all workspaces"
+run = "npm run lint"
+
+[tasks.check]
+description = "Run tests, lint, type-check, and build"
+run = "npm run check"
+
 [tasks.dev]
 description = "Run the API and frontend together"
 depends = ["dev:api", "dev:web"]
