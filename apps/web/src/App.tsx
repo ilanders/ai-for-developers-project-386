@@ -1,16 +1,21 @@
-import { Container, MantineProvider, Paper, Stack, Text, Title } from '@mantine/core'
+import { createTheme, MantineProvider } from '@mantine/core'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import BookingPage from './pages/BookingPage.tsx'
+import HomePage from './pages/HomePage.tsx'
+
+const theme = createTheme({
+  primaryColor: 'indigo',
+})
 
 function App() {
   return (
-    <MantineProvider>
-      <Container size="sm" py="xl">
-        <Paper withBorder p="xl" radius="md">
-          <Stack gap="sm">
-            <Title order={1}>Каркас приложения</Title>
-            <Text c="dimmed">Frontend на React, Vite и Mantine готов к разработке.</Text>
-          </Stack>
-        </Paper>
-      </Container>
+    <MantineProvider theme={theme}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/booking" element={<BookingPage />} />
+        </Routes>
+      </BrowserRouter>
     </MantineProvider>
   )
 }
