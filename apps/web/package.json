@@ -10,7 +10,8 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "typecheck": "tsc -b --pretty",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@mantine/core": "^9.8.3",
@@ -20,6 +21,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

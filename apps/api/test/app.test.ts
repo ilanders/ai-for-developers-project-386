@@ -629,3 +629,81 @@ describe('GET /api/public/meeting-types/:meetingTypeId/availability with booking
     }
   })
 })
+
+describe('GET /api/admin/bookings', () => {
+  it('returns upcoming bookings of all meeting types sorted by start, or an empty list', async () => {
+    let now = new Date('2026-12-11T09:00:00+03:00')
+    const app = buildApp({ now: () => now })
+
+    try {
+      const consultation = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: { name: 'Консультация', durationMinutes: 45 },
+      })
+      const introduction = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: { name: 'Знакомство', durationMinutes: 30 },
+      })
+
+      await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId: consultation.json().id,
+          startsAt: '2026-12-11T12:00:00+03:00',
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        },
+      })
+      await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId: introduction.json().id,
+          startsAt: '2026-12-11T10:00:00+03:00',
+          guestName: 'Борис',
+          guestEmail: 'boris@example.com',
+        },
+      })
+
+      const response = await app.inject({ method: 'GET', url: '/api/admin/bookings' })
+
+      assert.equal(response.statusCode, 200)
+      const bookings = response.json()
+      assert.deepEqual(
+        bookings.map(({ meetingTypeName, startsAt, guestName }: Record<string, string>) => ({
+          meetingTypeName,
+          startsAt,
+          guestName,
+        })),
+        [
+          {
+            meetingTypeName: 'Знакомство',
+            startsAt: '2026-12-11T10:00:00+03:00',
+            guestName: 'Борис',
+          },
+          {
+            meetingTypeName: 'Консультация',
+            startsAt: '2026-12-11T12:00:00+03:00',
+            guestName: 'Анна',
+          },
+        ],
+      )
+
+      now = new Date('2026-12-11T11:00:00+03:00')
+      const laterResponse = await app.inject({ method: 'GET', url: '/api/admin/bookings' })
+      assert.deepEqual(
+        laterResponse.json().map(({ guestName }: { guestName: string }) => guestName),
+        ['Анна'],
+      )
+
+      now = new Date('2026-12-11T13:00:00+03:00')
+      const emptyResponse = await app.inject({ method: 'GET', url: '/api/admin/bookings' })
+      assert.deepEqual(emptyResponse.json(), [])
+    } finally {
+      await app.close()
+    }
+  })
+})
