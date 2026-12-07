@@ -10,10 +10,29 @@ import {
   Textarea,
   Title,
 } from '@mantine/core'
-import { useState, type FormEvent } from 'react'
-import { adminMeetingTypesCreate, type MeetingType } from '../generated/api'
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  adminBookingsList,
+  adminMeetingTypesCreate,
+  type Booking,
+  type MeetingType,
+} from '../generated/api'
 
 const durationOptions = Array.from({ length: 12 }, (_, index) => String((index + 1) * 15))
+
+const moscowDateTimeLabel = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function formatMoscowDateTime(startsAt: string): string {
+  return moscowDateTimeLabel.format(new Date(startsAt))
+}
 
 function OwnerPage() {
   const [name, setName] = useState('')
@@ -23,6 +42,44 @@ function OwnerPage() {
   const [formError, setFormError] = useState('')
   const [createdMeetingType, setCreatedMeetingType] = useState<MeetingType | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const [bookingsState, setBookingsState] = useState<'loading' | 'loaded' | 'error'>('loading')
+  const [bookingsRequestNumber, setBookingsRequestNumber] = useState(0)
+
+  useEffect(() => {
+    let isCurrentRequest = true
+
+    async function loadBookings() {
+      setBookingsState('loading')
+
+      try {
+        const response = await adminBookingsList()
+        if (response.status !== 200) {
+          throw new Error('Bookings request failed')
+        }
+
+        if (isCurrentRequest) {
+          setBookings(response.data)
+          setBookingsState('loaded')
+        }
+      } catch {
+        if (isCurrentRequest) {
+          setBookingsState('error')
+        }
+      }
+    }
+
+    void loadBookings()
+
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [bookingsRequestNumber])
+
+  function retryBookings() {
+    setBookingsState('loading')
+    setBookingsRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -118,6 +175,38 @@ function OwnerPage() {
               {createdMeetingType.description && <Text>{createdMeetingType.description}</Text>}
             </Alert>
           )}
+
+          <Stack gap="sm">
+            <Title order={2}>Предстоящие Записи</Title>
+
+            {bookingsState === 'loading' && <Text role="status">Загружаем Записи…</Text>}
+
+            {bookingsState === 'error' && (
+              <Alert color="red" role="alert" title="Не удалось загрузить Записи">
+                <Stack gap="sm" align="flex-start">
+                  <Text>Проверьте соединение и попробуйте ещё раз.</Text>
+                  <Button onClick={retryBookings}>Повторить загрузку записей</Button>
+                </Stack>
+              </Alert>
+            )}
+
+            {bookingsState === 'loaded' && bookings.length === 0 && (
+              <Text role="status">Предстоящих Записей пока нет.</Text>
+            )}
+
+            {bookingsState === 'loaded' &&
+              bookings.map((booking) => (
+                <Paper key={booking.id} withBorder p="md" radius="md">
+                  <Stack gap="xs">
+                    <Text fw={600}>{booking.meetingTypeName}</Text>
+                    <Text>{formatMoscowDateTime(booking.startsAt)}</Text>
+                    <Text c="dimmed">
+                      {booking.guestName}, {booking.guestEmail}
+                    </Text>
+                  </Stack>
+                </Paper>
+              ))}
+          </Stack>
         </Stack>
       </Paper>
     </Container>

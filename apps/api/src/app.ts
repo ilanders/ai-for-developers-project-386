@@ -147,6 +147,14 @@ export function buildApp(options: { now?: () => Date } = {}) {
     },
   )
 
+  app.get('/api/admin/bookings', async () => {
+    const now = (options.now?.() ?? new Date()).getTime()
+
+    return bookings
+      .filter((booking) => Date.parse(booking.startsAt) > now)
+      .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt))
+  })
+
   app.get<{ Params: { meetingTypeId: string } }>(
     '/api/public/meeting-types/:meetingTypeId/availability',
     {
