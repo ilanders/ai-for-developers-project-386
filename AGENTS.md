@@ -24,3 +24,17 @@
 ## Protected workflow
 
 - Do not edit or rename `.github/workflows/hexlet-check.yml` or rename the repository; Hexlet generates and depends on this workflow. The repository checks intentionally lint only its own CI workflow and Dependabot configuration.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs for this repo live as GitHub issues. Use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This repo uses a single-context domain docs layout. See `docs/agents/domain.md`.
