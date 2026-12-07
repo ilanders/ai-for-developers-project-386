@@ -1,15 +1,21 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { adminBookingsList, adminMeetingTypesCreate } from '../src/generated/api'
+import {
+  adminBookingsList,
+  adminMeetingTypesCreate,
+  publicMeetingTypesList,
+} from '../src/generated/api'
 
 vi.mock('../src/generated/api', () => ({
   adminBookingsList: vi.fn(),
   adminMeetingTypesCreate: vi.fn(),
+  publicMeetingTypesList: vi.fn(),
 }))
 
 const createMeetingType = vi.mocked(adminMeetingTypesCreate)
 const listBookings = vi.mocked(adminBookingsList)
+const listMeetingTypes = vi.mocked(publicMeetingTypesList)
 
 function renderOwnerPage() {
   window.history.replaceState({}, '', '/owner')
@@ -19,6 +25,11 @@ function renderOwnerPage() {
 describe('Owner meeting type creation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listMeetingTypes.mockResolvedValue({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
     listBookings.mockResolvedValue({
       data: [],
       status: 200,
@@ -58,8 +69,10 @@ describe('Owner meeting type creation', () => {
         durationMinutes: 45,
       })
     })
-    expect(await screen.findByText('Тип встречи создан')).toBeTruthy()
-    expect(screen.getByText('Консультация')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Типы встреч' })).toBeTruthy()
+    expect(await screen.findByText('Консультация')).toBeTruthy()
+    expect(screen.getByText('45 минут')).toBeTruthy()
+    expect(screen.getByText('Обсуждение задачи')).toBeTruthy()
   })
 
   it('shows server validation next to the field and retains entered values', async () => {
@@ -112,6 +125,11 @@ describe('Owner meeting type creation', () => {
 describe('Owner upcoming bookings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listMeetingTypes.mockResolvedValue({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
   })
 
   it('shows upcoming bookings with meeting, Moscow time, and guest details', async () => {
