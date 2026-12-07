@@ -215,6 +215,8 @@ function ReservationPage() {
 
       if (response.status === 409) {
         setBookingError(response.data.message)
+        setSelectedStart('')
+        setAvailabilityRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
         return
       }
 
@@ -359,7 +361,10 @@ function ReservationPage() {
                                   name="availableStart"
                                   value={startsAt}
                                   checked={selectedStart === startsAt}
-                                  onChange={() => setSelectedStart(startsAt)}
+                                  onChange={() => {
+                                    setSelectedStart(startsAt)
+                                    setBookingError('')
+                                  }}
                                 />
                                 {time}
                               </label>
@@ -370,6 +375,12 @@ function ReservationPage() {
                     </Stack>
                   )}
                 </>
+              )}
+
+              {bookingError && (
+                <Alert color="red" role="alert" title="Не удалось создать Запись">
+                  {bookingError}
+                </Alert>
               )}
 
               {!booking && selectedStart && (
@@ -401,11 +412,6 @@ function ReservationPage() {
                         setFieldErrors((current) => ({ ...current, guestEmail: undefined }))
                       }}
                     />
-                    {bookingError && (
-                      <Alert color="red" role="alert" title="Не удалось создать Запись">
-                        {bookingError}
-                      </Alert>
-                    )}
                     <Button type="submit" disabled={isSubmitting || !selectedMeetingTypeId}>
                       {isSubmitting ? 'Отправляем Запись…' : 'Подтвердить запись'}
                     </Button>
