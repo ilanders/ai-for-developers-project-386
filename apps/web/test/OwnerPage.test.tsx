@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { adminMeetingTypesCreate } from '../src/generated/api'
+import { adminBookingsList, adminMeetingTypesCreate } from '../src/generated/api'
 
 vi.mock('../src/generated/api', () => ({
+  adminBookingsList: vi.fn(),
   adminMeetingTypesCreate: vi.fn(),
 }))
 
 const createMeetingType = vi.mocked(adminMeetingTypesCreate)
+const listBookings = vi.mocked(adminBookingsList)
 
 function renderOwnerPage() {
   window.history.replaceState({}, '', '/owner')
@@ -17,6 +19,11 @@ function renderOwnerPage() {
 describe('Owner meeting type creation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listBookings.mockResolvedValue({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
   })
 
   it('creates a meeting type and shows the returned result', async () => {
@@ -51,7 +58,7 @@ describe('Owner meeting type creation', () => {
         durationMinutes: 45,
       })
     })
-    expect((await screen.findByRole('status')).textContent).toContain('Тип встречи создан')
+    expect(await screen.findByText('Тип встречи создан')).toBeTruthy()
     expect(screen.getByText('Консультация')).toBeTruthy()
   })
 
@@ -117,5 +124,72 @@ describe('Owner meeting type creation', () => {
       name: '',
       durationMinutes: 30,
     })
+  })
+})
+
+describe('Owner upcoming bookings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows upcoming bookings with meeting, Moscow time, and guest details', async () => {
+    listBookings.mockResolvedValue({
+      data: [
+        {
+          id: '650e8400-e29b-41d4-a716-446655440000',
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          meetingTypeName: 'Консультация',
+          durationMinutes: 45,
+          startsAt: '2026-12-11T12:00:00+03:00',
+          endsAt: '2026-12-11T12:45:00+03:00',
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+
+    expect(await screen.findByText('Консультация')).toBeTruthy()
+    expect(screen.getByText('11 декабря 2026 г. в 12:00')).toBeTruthy()
+    expect(screen.getByText('Анна, anna@example.com')).toBeTruthy()
+  })
+
+  it('distinguishes an empty booking list from a load error and retries', async () => {
+    listBookings.mockResolvedValueOnce({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
+
+    const { unmount } = renderOwnerPage()
+    expect(await screen.findByText('Предстоящих Записей пока нет.')).toBeTruthy()
+    unmount()
+
+    listBookings.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce({
+      data: [
+        {
+          id: '650e8400-e29b-41d4-a716-446655440000',
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          meetingTypeName: 'Знакомство',
+          durationMinutes: 30,
+          startsAt: '2026-12-12T10:00:00+03:00',
+          endsAt: '2026-12-12T10:30:00+03:00',
+          guestName: 'Борис',
+          guestEmail: 'boris@example.com',
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+    expect(await screen.findByText('Не удалось загрузить Записи')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку записей' }))
+    expect(await screen.findByText('Знакомство')).toBeTruthy()
+    expect(screen.getByText('Борис, boris@example.com')).toBeTruthy()
   })
 })
