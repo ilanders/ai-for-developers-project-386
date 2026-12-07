@@ -20,6 +20,7 @@
 ## Commits
 
 - Use Conventional Commits: `<type>(<optional scope>): <short imperative summary>`, for example `feat(api): add health endpoint` or `test(web): cover initial render`.
+- End implementation commit subjects with the GitHub issue number, for example `feat(guest): create booking and show confirmation (#28)`.
 
 ## Protected workflow
 
