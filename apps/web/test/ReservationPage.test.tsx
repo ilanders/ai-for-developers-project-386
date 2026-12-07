@@ -1,13 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { publicMeetingTypesList } from '../src/generated/api'
+import { publicMeetingTypesGetAvailability, publicMeetingTypesList } from '../src/generated/api'
 
 vi.mock('../src/generated/api', () => ({
+  publicMeetingTypesGetAvailability: vi.fn(),
   publicMeetingTypesList: vi.fn(),
 }))
 
 const listMeetingTypes = vi.mocked(publicMeetingTypesList)
+const getAvailability = vi.mocked(publicMeetingTypesGetAvailability)
 
 function renderReservationPage() {
   window.history.replaceState({}, '', '/booking')
@@ -102,5 +104,142 @@ describe('Guest meeting type list', () => {
     expect(await screen.findByText('Знакомство')).toBeTruthy()
     expect(listMeetingTypes).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('groups available starts by Moscow date and lets the Guest choose a date and start', async () => {
+    listMeetingTypes.mockResolvedValue({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+    getAvailability.mockResolvedValue({
+      data: {
+        meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+        availableStarts: [
+          '2026-12-07T09:00:00+03:00',
+          '2026-12-07T09:45:00+03:00',
+          '2026-12-09T10:30:00+03:00',
+        ],
+      },
+      status: 200,
+      headers: new Headers(),
+    })
+
+    renderReservationPage()
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+
+    const dateSelect = await screen.findByRole('combobox', { name: 'Выберите дату' })
+    expect(dateSelect).toHaveProperty('value', '2026-12-07')
+    expect(dateSelect.querySelectorAll('option')).toHaveLength(2)
+    expect(await screen.findByRole('radio', { name: '09:00' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: '09:45' })).toBeTruthy()
+
+    fireEvent.change(dateSelect, { target: { value: '2026-12-09' } })
+    expect(await screen.findByRole('radio', { name: '10:30' })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: '09:00' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('radio', { name: '10:30' }))
+    expect(screen.getByRole('radio', { name: '10:30' })).toHaveProperty('checked', true)
+    expect(getAvailability).toHaveBeenCalledWith('550e8400-e29b-41d4-a716-446655440000')
+  })
+
+  it('reloads availability and clears the chosen start when the Guest changes meeting type', async () => {
+    listMeetingTypes.mockResolvedValue({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+        {
+          id: '650e8400-e29b-41d4-a716-446655440000',
+          name: 'Знакомство',
+          durationMinutes: 30,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+    getAvailability
+      .mockResolvedValueOnce({
+        data: {
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          availableStarts: ['2026-12-07T09:00:00+03:00', '2026-12-07T09:45:00+03:00'],
+        },
+        status: 200,
+        headers: new Headers(),
+      })
+      .mockResolvedValueOnce({
+        data: {
+          meetingTypeId: '650e8400-e29b-41d4-a716-446655440000',
+          availableStarts: ['2026-12-10T11:00:00+03:00'],
+        },
+        status: 200,
+        headers: new Headers(),
+      })
+
+    renderReservationPage()
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '09:45' }))
+    fireEvent.click(screen.getByRole('radio', { name: /Знакомство/ }))
+
+    const dateSelect = await screen.findByRole('combobox', { name: 'Выберите дату' })
+    expect(dateSelect).toHaveProperty('value', '2026-12-10')
+    expect(dateSelect.querySelectorAll('option')).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: '11:00' })).toHaveProperty('checked', false)
+    expect(screen.queryByRole('radio', { name: '09:45' })).toBeNull()
+    expect(getAvailability).toHaveBeenNthCalledWith(1, '550e8400-e29b-41d4-a716-446655440000')
+    expect(getAvailability).toHaveBeenNthCalledWith(2, '650e8400-e29b-41d4-a716-446655440000')
+  })
+
+  it('shows loading, empty, and fetch-error states separately and allows retrying', async () => {
+    let rejectAvailability: (error: Error) => void = () => {}
+    listMeetingTypes.mockResolvedValue({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+    getAvailability
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectAvailability = reject
+        }),
+      )
+      .mockResolvedValueOnce({
+        data: {
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          availableStarts: [],
+        },
+        status: 200,
+        headers: new Headers(),
+      })
+
+    renderReservationPage()
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    expect(screen.getByRole('status').textContent).toContain('Загружаем Доступное время')
+
+    rejectAvailability(new Error('Network unavailable'))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку времени' }))
+
+    expect(await screen.findByText('На ближайшие 14 дней свободного времени нет.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Загружаем Доступное время…')).toBeNull()
+    expect(getAvailability).toHaveBeenCalledTimes(2)
   })
 })
