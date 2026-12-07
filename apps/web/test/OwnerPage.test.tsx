@@ -147,7 +147,7 @@ describe('Owner upcoming bookings', () => {
     })
 
     const { unmount } = renderOwnerPage()
-    expect(await screen.findByText('Предстоящих Записей пока нет.')).toBeTruthy()
+    expect(await screen.findByText('Предстоящих записей пока нет.')).toBeTruthy()
     unmount()
 
     listBookings.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce({
