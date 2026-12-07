@@ -707,3 +707,34 @@ describe('GET /api/admin/bookings', () => {
     }
   })
 })
+
+describe('POST /api/public/bookings time normalization', () => {
+  it('accepts an equivalent RFC 3339 instant and stores it with the Moscow offset', async () => {
+    const app = buildApp({ now: () => new Date('2026-12-11T09:00:00+03:00') })
+
+    try {
+      const meetingTypeResponse = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: { name: 'Консультация', durationMinutes: 45 },
+      })
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId: meetingTypeResponse.json().id,
+          startsAt: '2026-12-11T09:00:00Z',
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        },
+      })
+
+      assert.equal(response.statusCode, 201)
+      assert.equal(response.json().startsAt, '2026-12-11T12:00:00+03:00')
+      assert.equal(response.json().endsAt, '2026-12-11T12:45:00+03:00')
+    } finally {
+      await app.close()
+    }
+  })
+})

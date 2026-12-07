@@ -98,7 +98,7 @@ describe('Guest meeting type list', () => {
 
     expect(await screen.findByRole('heading', { name: 'Запись подтверждена' })).toBeTruthy()
     expect(screen.getByText('Консультация')).toBeTruthy()
-    expect(screen.getByText('11 декабря 2026 г., 12:00')).toBeTruthy()
+    expect(screen.getByText('11 декабря 2026 г. в 12:00')).toBeTruthy()
     expect(screen.getByText('Анна')).toBeTruthy()
     expect(screen.getByText('anna@example.com')).toBeTruthy()
     expect(createBooking).toHaveBeenCalledWith({
@@ -504,5 +504,30 @@ describe('Guest meeting type list', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByText('Загружаем Доступное время…')).toBeNull()
     expect(getAvailability).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Guest contact validation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows client errors for a whitespace name and malformed email without calling the API', async () => {
+    mockBookableMeeting()
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: '   ' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'not-an-email' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(await screen.findByText('Имя должно содержать от 1 до 100 символов')).toBeTruthy()
+    expect(screen.getByText('Укажите корректный email')).toBeTruthy()
+    expect(createBooking).not.toHaveBeenCalled()
   })
 })

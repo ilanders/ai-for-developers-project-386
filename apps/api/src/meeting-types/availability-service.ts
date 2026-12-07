@@ -1,5 +1,4 @@
 import type { MeetingType } from './meeting-type-service.js'
-import type { Booking } from '../bookings/booking-service.js'
 
 const MOSCOW_TIME_ZONE = 'Europe/Moscow'
 const MOSCOW_OFFSET = '+03:00'
@@ -25,7 +24,7 @@ function getMoscowDate(date: Date): string {
 export function getAvailableStarts(
   meetingType: MeetingType,
   now: Date,
-  bookings: Booking[] = [],
+  bookings: readonly { startsAt: string; endsAt: string }[],
 ): string[] {
   const [year, month, day] = getMoscowDate(now).split('-').map(Number)
   const firstDate = Date.UTC(year!, month! - 1, day!)

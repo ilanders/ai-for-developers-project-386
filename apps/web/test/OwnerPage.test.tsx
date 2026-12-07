@@ -99,31 +99,13 @@ describe('Owner meeting type creation', () => {
     expect(descriptionInput).toHaveProperty('value', '  Новое описание  ')
   })
 
-  it('shows a server validation error inline for an empty name', async () => {
-    createMeetingType.mockResolvedValue({
-      data: {
-        code: 'VALIDATION_ERROR',
-        message: 'Проверьте введённые данные',
-        details: [
-          {
-            field: 'name',
-            message: 'Название должно содержать от 1 до 100 символов',
-          },
-        ],
-      },
-      status: 422,
-      headers: new Headers(),
-    })
-
+  it('validates an empty name on the client without calling the API', async () => {
     renderOwnerPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
 
     expect(await screen.findByText('Название должно содержать от 1 до 100 символов')).toBeTruthy()
-    expect(createMeetingType).toHaveBeenCalledWith({
-      name: '',
-      durationMinutes: 30,
-    })
+    expect(createMeetingType).not.toHaveBeenCalled()
   })
 })
 

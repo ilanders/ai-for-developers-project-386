@@ -18,56 +18,15 @@ import {
   type Booking,
   type MeetingType,
 } from '../generated/api'
+import {
+  formatMoscowDate,
+  formatMoscowDateTime,
+  formatMoscowTime,
+  getMoscowDateKey,
+} from '../lib/moscow-time'
 
-const moscowDateParts = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Moscow',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-
-const moscowDateLabel = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Europe/Moscow',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-})
-
-const moscowTimeLabel = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Europe/Moscow',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-const moscowConfirmationDateLabel = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Europe/Moscow',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-
-function getMoscowDateKey(startsAt: string): string {
-  const dateParts = Object.fromEntries(
-    moscowDateParts.formatToParts(new Date(startsAt)).map(({ type, value }) => [type, value]),
-  )
-
-  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`
-}
-
-function formatMoscowDate(dateKey: string): string {
-  return moscowDateLabel.format(new Date(`${dateKey}T12:00:00+03:00`))
-}
-
-function formatMoscowTime(startsAt: string): string {
-  return moscowTimeLabel.format(new Date(startsAt))
-}
-
-function formatMoscowDateTime(startsAt: string): string {
-  const date = new Date(startsAt)
-
-  return `${moscowConfirmationDateLabel.format(date)}, ${formatMoscowTime(startsAt)}`
-}
+const EMAIL_PATTERN =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
 
 function ReservationPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
@@ -96,7 +55,7 @@ function ReservationPage() {
 
       try {
         const response = await publicMeetingTypesList()
-        if (Number(response.status) !== 200) {
+        if (response.status !== 200) {
           throw new Error('Meeting type list request failed')
         }
 
@@ -185,6 +144,26 @@ function ReservationPage() {
       return
     }
 
+    const trimmedName = guestName.trim()
+    const trimmedEmail = guestEmail.trim()
+    const clientErrors: { guestName?: string; guestEmail?: string } = {}
+
+    if (trimmedName.length < 1 || trimmedName.length > 100) {
+      clientErrors.guestName = 'Имя должно содержать от 1 до 100 символов'
+    }
+
+    if (trimmedEmail.length > 254) {
+      clientErrors.guestEmail = 'Email не должен превышать 254 символа'
+    } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      clientErrors.guestEmail = 'Укажите корректный email'
+    }
+
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors)
+      setBookingError('')
+      return
+    }
+
     setIsSubmitting(true)
     setFieldErrors({})
     setBookingError('')
@@ -204,12 +183,16 @@ function ReservationPage() {
 
       if (response.status === 422) {
         const errors: { guestName?: string; guestEmail?: string } = {}
+        let unhandledMessage = ''
         for (const detail of response.data.details) {
           if (detail.field === 'guestName' || detail.field === 'guestEmail') {
             errors[detail.field] = detail.message
+          } else {
+            unhandledMessage = detail.message
           }
         }
         setFieldErrors(errors)
+        setBookingError(unhandledMessage)
         return
       }
 
@@ -384,7 +367,7 @@ function ReservationPage() {
               )}
 
               {!booking && selectedStart && (
-                <form onSubmit={submitBooking}>
+                <form noValidate onSubmit={submitBooking}>
                   <Stack gap="sm">
                     <Title order={2}>Ваши контакты</Title>
                     <TextInput
