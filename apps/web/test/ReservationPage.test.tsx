@@ -296,7 +296,7 @@ describe('Guest meeting type list', () => {
 
     renderReservationPage()
 
-    expect(screen.getByRole('status').textContent).toContain('Загружаем Типы встреч')
+    expect(screen.getByRole('status').textContent).toContain('Загружаем типы встреч…')
 
     resolveList({
       data: [
