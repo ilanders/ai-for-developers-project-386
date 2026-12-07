@@ -222,3 +222,50 @@ describe('POST /api/admin/meeting-types', () => {
     }
   })
 })
+
+describe('GET /api/public/meeting-types', () => {
+  it('returns meeting types in creation order, or an empty list when none exist', async () => {
+    const app = buildApp()
+
+    try {
+      const emptyResponse = await app.inject({
+        method: 'GET',
+        url: '/api/public/meeting-types',
+      })
+
+      assert.equal(emptyResponse.statusCode, 200)
+      assert.deepEqual(emptyResponse.json(), [])
+
+      const firstMeetingTypeResponse = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: {
+          name: 'Консультация',
+          description: 'Обсуждение задачи',
+          durationMinutes: 45,
+        },
+      })
+      const secondMeetingTypeResponse = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: {
+          name: 'Знакомство',
+          durationMinutes: 30,
+        },
+      })
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/public/meeting-types',
+      })
+
+      assert.equal(response.statusCode, 200)
+      assert.deepEqual(response.json(), [
+        firstMeetingTypeResponse.json(),
+        secondMeetingTypeResponse.json(),
+      ])
+    } finally {
+      await app.close()
+    }
+  })
+})
