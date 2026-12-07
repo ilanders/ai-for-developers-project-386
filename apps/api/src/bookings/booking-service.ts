@@ -70,7 +70,7 @@ export function createBooking(
     return { errors }
   }
 
-  if (!Number.isFinite(Date.parse(input.startsAt))) {
+  if (!Number.isFinite(Date.parse(input.startsAt)) || !input.startsAt.endsWith('+03:00')) {
     return { unavailable: true }
   }
 
