@@ -25,7 +25,7 @@ import {
 } from '../lib/moscow-time'
 
 const EMAIL_PATTERN =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+  /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i
 
 function ReservationPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
@@ -269,7 +269,7 @@ function ReservationPage() {
 
               {loadState === 'loaded' && meetingTypes.length > 0 && (
                 <>
-                  <fieldset>
+                  <fieldset disabled={isSubmitting}>
                     <legend>Выберите тип встречи</legend>
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
                       {meetingTypes.map((meetingType) => (
@@ -318,6 +318,7 @@ function ReservationPage() {
                       <select
                         id="availability-date"
                         value={selectedDate}
+                        disabled={isSubmitting}
                         onChange={(event) => {
                           setSelectedDate(event.currentTarget.value)
                           setSelectedStart('')
@@ -330,7 +331,7 @@ function ReservationPage() {
                         ))}
                       </select>
 
-                      <fieldset>
+                      <fieldset disabled={isSubmitting}>
                         <legend>Выберите время</legend>
                         <SimpleGrid cols={{ base: 2, sm: 4 }}>
                           {selectedDateStarts.map((startsAt) => {
@@ -372,7 +373,6 @@ function ReservationPage() {
                     <TextInput
                       label="Имя"
                       value={guestName}
-                      maxLength={100}
                       required
                       disabled={isSubmitting}
                       error={fieldErrors.guestName}
@@ -385,7 +385,6 @@ function ReservationPage() {
                       label="Email"
                       type="email"
                       value={guestEmail}
-                      maxLength={254}
                       required
                       disabled={isSubmitting}
                       error={fieldErrors.guestEmail}

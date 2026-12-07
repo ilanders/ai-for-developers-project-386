@@ -33,6 +33,8 @@
 
 Ошибки возвращаются в едином JSON-формате с `code` и русским `message`; ошибки валидации (`422`) дополнительно содержат `details`. Подробные схемы, ограничения, примеры запросов и ответов — в TypeSpec и сгенерированном OpenAPI.
 
+Сервер отклоняет некорректный HTTP-запрос до вызова операции API. Например, синтаксически неверный JSON приводит к ответу `400 INVALID_REQUEST`. Код `422` применяется при ошибке валидации данных в корректно разобранном запросе.
+
 ## Стек
 
 - TypeSpec — источник контракта; OpenAPI 3.0 генерируется локальной зависимостью из корня репозитория.
@@ -43,19 +45,20 @@
 git clone https://github.com/ilanders/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 mise run install
+mise exec -- npm exec --workspace=@ai-calendar/web -- playwright install chromium
 ```
 
-Требуемые версии Node.js и npm заданы в `mise.toml` и корневом `package.json`.
+Требуемые версии Node.js и npm заданы в `mise.toml` и корневом `package.json`. Chromium нужен для браузерных тестов в `mise run check`.
 
 ## Использование
 
-Сгенерировать OpenAPI после изменения `main.tsp`:
+Сгенерировать OpenAPI и SDK после изменения `main.tsp`:
 
 ```bash
-npm run compile
+mise exec -- npm run generate:contract
 ```
 
-Проверка `mise run check` повторно генерирует спецификацию и проверяет, что сгенерированный артефакт актуален.
+Проверка `mise run check` повторяет генерацию и обнаруживает изменения и новые файлы в каталогах артефактов.
 
 ---
 

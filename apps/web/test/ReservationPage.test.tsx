@@ -109,11 +109,23 @@ describe('Guest meeting type list', () => {
     })
   })
 
-  it('disables repeat submission while pending and keeps contacts after a conflict', async () => {
+  it('locks the booking selections while pending and keeps contacts after a conflict', async () => {
     let finishBooking: (
       response: Awaited<ReturnType<typeof publicBookingsCreate>>,
     ) => void = () => {}
     mockBookableMeeting()
+    getAvailability.mockResolvedValueOnce({
+      data: {
+        meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+        availableStarts: [
+          '2026-12-11T12:00:00+03:00',
+          '2026-12-11T12:45:00+03:00',
+          '2026-12-14T09:00:00+03:00',
+        ],
+      },
+      status: 200,
+      headers: new Headers(),
+    })
     createBooking.mockReturnValue(
       new Promise((resolve) => {
         finishBooking = resolve
@@ -133,6 +145,9 @@ describe('Guest meeting type list', () => {
 
     const pendingButton = screen.getByRole('button', { name: 'Отправляем запись…' })
     expect(pendingButton).toHaveProperty('disabled', true)
+    expect(screen.getByRole('radio', { name: /Консультация/ }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('combobox', { name: 'Выберите дату' }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('radio', { name: '12:45' }).matches(':disabled')).toBe(true)
     fireEvent.click(pendingButton)
     expect(createBooking).toHaveBeenCalledTimes(1)
 
@@ -151,6 +166,9 @@ describe('Guest meeting type list', () => {
     )
     expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
     expect(screen.getByRole('radio', { name: '12:00' })).toHaveProperty('checked', false)
+    expect(screen.getByRole('radio', { name: /Консультация/ }).matches(':disabled')).toBe(false)
+    expect(screen.getByRole('combobox', { name: 'Выберите дату' }).matches(':disabled')).toBe(false)
+    expect(screen.getByRole('radio', { name: '12:00' }).matches(':disabled')).toBe(false)
 
     fireEvent.click(screen.getByRole('radio', { name: '12:00' }))
     expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
@@ -510,22 +528,25 @@ describe('Guest contact validation', () => {
     vi.clearAllMocks()
   })
 
-  it('shows client errors for a whitespace name and malformed email without calling the API', async () => {
-    mockBookableMeeting()
+  it.each(['not-an-email', 'a..b@example.com', '.ab@example.com', 'ab.@example.com', 'ab@example'])(
+    'shows client errors for a whitespace name and malformed email %s',
+    async (guestEmail) => {
+      mockBookableMeeting()
 
-    renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
-      target: { value: '   ' },
-    })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
-      target: { value: 'not-an-email' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+      renderReservationPage()
+      fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+      fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+        target: { value: '   ' },
+      })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+        target: { value: guestEmail },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
 
-    expect(await screen.findByText('Имя должно содержать от 1 до 100 символов')).toBeTruthy()
-    expect(screen.getByText('Укажите корректный email')).toBeTruthy()
-    expect(createBooking).not.toHaveBeenCalled()
-  })
+      expect(await screen.findByText('Имя должно содержать от 1 до 100 символов')).toBeTruthy()
+      expect(screen.getByText('Укажите корректный email')).toBeTruthy()
+      expect(createBooking).not.toHaveBeenCalled()
+    },
+  )
 })

@@ -6,8 +6,10 @@
   "ignoreDependencies": ["@typespec/http", "@typespec/openapi3"],
   "workspaces": {
     "apps/web": {
-      // The generated client exposes the full contract; later vertical tickets consume the remaining operations.
-      "entry": ["src/generated/api.ts"],
+      // The generated SDK includes error models and request helpers that the frontend may not use.
+      "ignoreIssues": {
+        "src/generated/api.ts": ["exports", "types"],
+      },
     },
   },
 }

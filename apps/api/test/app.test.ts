@@ -362,6 +362,32 @@ describe('GET /api/public/meeting-types/:meetingTypeId/availability', () => {
 })
 
 describe('POST /api/public/bookings', () => {
+  for (const guestEmail of [
+    'a..b@example.com',
+    '.ab@example.com',
+    'ab.@example.com',
+    'ab@example',
+  ]) {
+    it(`rejects the malformed email ${guestEmail} after trimming`, async (t) => {
+      const app = buildApp({ now: () => FIXED_NOW })
+      t.after(() => app.close())
+      const meetingType = await addMeetingType(app, 'Консультация', 45)
+
+      const response = await createBooking(app, {
+        meetingTypeId: meetingType.id,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        guestName: 'Анна',
+        guestEmail: `  ${guestEmail}  `,
+      })
+
+      assert.equal(response.statusCode, 422)
+      assert.equal(response.json().code, 'VALIDATION_ERROR')
+      assert.deepEqual(response.json().details, [
+        { field: 'guestEmail', message: 'Укажите корректный email' },
+      ])
+    })
+  }
+
   it('returns field-specific errors for invalid trimmed guest contacts', async () => {
     const app = buildApp({ now: () => new Date('2026-12-11T10:15:00+03:00') })
 
@@ -525,6 +551,31 @@ describe('POST /api/public/bookings', () => {
     } finally {
       await app.close()
     }
+  })
+
+  it('only books the exact offered start when RFC 3339 includes fractional seconds', async (t) => {
+    const app = buildApp({ now: () => FIXED_NOW })
+    t.after(() => app.close())
+    const meetingType = await addMeetingType(app, 'Консультация', 45)
+    const payload = {
+      meetingTypeId: meetingType.id,
+      guestName: 'Анна',
+      guestEmail: 'anna@example.com',
+    }
+
+    const unavailable = await createBooking(app, {
+      ...payload,
+      startsAt: '2026-12-11T12:00:00.0001+03:00',
+    })
+    assert.equal(unavailable.statusCode, 409)
+    assert.equal(unavailable.json().code, 'SLOT_UNAVAILABLE')
+
+    const exactStart = await createBooking(app, {
+      ...payload,
+      startsAt: '2026-12-11t12:00:00.0000+03:00',
+    })
+    assert.equal(exactStart.statusCode, 201)
+    assert.equal(exactStart.json().startsAt, '2026-12-11T12:00:00+03:00')
   })
 
   it('prevents cross-type overlaps while allowing adjacent intervals', async () => {

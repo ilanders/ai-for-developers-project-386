@@ -26,7 +26,7 @@ type CreateBookingResult =
   | { unavailable: true; booking?: never; errors?: never }
 
 const EMAIL_PATTERN =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+  /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i
 const MOSCOW_OFFSET_MILLISECONDS = 3 * 60 * 60 * 1000
 
 function formatMoscowTimestamp(timestamp: number): string {
@@ -70,11 +70,17 @@ export function createBooking(
     return { errors }
   }
 
-  if (!Number.isFinite(Date.parse(input.startsAt)) || !input.startsAt.endsWith('+03:00')) {
+  const requestedStart = Date.parse(input.startsAt)
+  // Date.parse truncates sub-millisecond digits. Offered starts have whole-second precision.
+  const hasNonzeroFraction = /\.\d*[1-9]\d*\+03:00$/.test(input.startsAt)
+  if (
+    !Number.isFinite(requestedStart) ||
+    !input.startsAt.endsWith('+03:00') ||
+    hasNonzeroFraction
+  ) {
     return { unavailable: true }
   }
 
-  const requestedStart = Date.parse(input.startsAt)
   const matchingStart = getAvailableStarts(meetingType, now, bookings).find(
     (startsAt) => Date.parse(startsAt) === requestedStart,
   )
