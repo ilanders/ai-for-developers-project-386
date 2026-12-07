@@ -6,7 +6,10 @@ import {
   type ValidationErrorDetail,
 } from './meeting-types/meeting-type-service.js'
 
-type RequestError = Error & { validation?: FastifySchemaValidationError[] }
+type RequestError = Error & {
+  validation?: FastifySchemaValidationError[]
+  statusCode?: number
+}
 
 function validationErrorResponse(details: ValidationErrorDetail[]) {
   return {
@@ -44,6 +47,13 @@ export function buildApp() {
       })
 
       return reply.code(422).send(validationErrorResponse(details))
+    }
+
+    if (error.statusCode && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({
+        code: 'INVALID_REQUEST',
+        message: 'Некорректный запрос',
+      })
     }
 
     app.log.error(error)
