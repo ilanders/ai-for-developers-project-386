@@ -4,4 +4,10 @@
   "ignoreBinaries": ["betterleaks", "jactionlint", "osv-scanner", "shellcheck"],
   // TypeSpec imports the HTTP library and selects the OpenAPI emitter from .tsp/.yaml files.
   "ignoreDependencies": ["@typespec/http", "@typespec/openapi3"],
+  "workspaces": {
+    "apps/web": {
+      // The generated client exposes the full contract; later vertical tickets consume the remaining operations.
+      "entry": ["src/generated/api.ts"],
+    },
+  },
 }

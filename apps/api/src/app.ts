@@ -1,9 +1,86 @@
-import Fastify from 'fastify'
+import Fastify, { type FastifySchemaValidationError } from 'fastify'
+import {
+  createMeetingType,
+  type MeetingType,
+  type MeetingTypeInput,
+  type ValidationErrorDetail,
+} from './meeting-types/meeting-type-service.js'
+
+type RequestError = Error & { validation?: FastifySchemaValidationError[] }
 
 export function buildApp() {
-  const app = Fastify({ logger: true })
+  const app = Fastify({
+    logger: true,
+    ajv: {
+      customOptions: {
+        coerceTypes: false,
+      },
+    },
+  })
+  const meetingTypes: MeetingType[] = []
+
+  app.setErrorHandler<RequestError>((error, _request, reply) => {
+    if (error.validation) {
+      const details: ValidationErrorDetail[] = error.validation.map((validationError) => {
+        const path = validationError.instancePath.split('/').filter(Boolean).at(-1)
+        const field =
+          path ??
+          ('missingProperty' in validationError.params
+            ? String(validationError.params.missingProperty)
+            : 'body')
+
+        return {
+          field,
+          message: `Проверьте поле «${field}»`,
+        }
+      })
+
+      return reply.code(422).send({
+        code: 'VALIDATION_ERROR',
+        message: 'Проверьте введённые данные',
+        details,
+      })
+    }
+
+    app.log.error(error)
+    return reply.code(500).send({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Внутренняя ошибка сервера',
+    })
+  })
 
   app.get('/health', async () => ({ status: 'ok' }))
+
+  app.post<{ Body: MeetingTypeInput }>(
+    '/api/admin/meeting-types',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'durationMinutes'],
+          properties: {
+            name: { type: 'string' },
+            description: { type: 'string' },
+            durationMinutes: { type: 'integer' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = createMeetingType(meetingTypes, request.body)
+
+      if (result.errors) {
+        return reply.code(422).send({
+          code: 'VALIDATION_ERROR',
+          message: 'Проверьте введённые данные',
+          details: result.errors,
+        })
+      }
+
+      return reply.code(201).send(result.meetingType)
+    },
+  )
 
   return app
 }
