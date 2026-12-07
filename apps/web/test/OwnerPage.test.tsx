@@ -46,8 +46,8 @@ describe('Owner meeting type creation', () => {
 
     await waitFor(() => {
       expect(createMeetingType).toHaveBeenCalledWith({
-        name: 'Консультация',
-        description: 'Обсуждение задачи',
+        name: '  Консультация  ',
+        description: '  Обсуждение задачи  ',
         durationMinutes: 45,
       })
     })
@@ -83,16 +83,39 @@ describe('Owner meeting type creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
 
     expect(await screen.findByText('Тип встречи с таким названием уже существует')).toBeTruthy()
+    expect(createMeetingType).toHaveBeenCalledWith({
+      name: '  Консультация  ',
+      description: '  Новое описание  ',
+      durationMinutes: 45,
+    })
     expect(nameInput).toHaveProperty('value', '  Консультация  ')
     expect(descriptionInput).toHaveProperty('value', '  Новое описание  ')
   })
 
-  it('shows an inline error for an empty name before submitting', async () => {
+  it('shows a server validation error inline for an empty name', async () => {
+    createMeetingType.mockResolvedValue({
+      data: {
+        code: 'VALIDATION_ERROR',
+        message: 'Проверьте введённые данные',
+        details: [
+          {
+            field: 'name',
+            message: 'Название должно содержать от 1 до 100 символов',
+          },
+        ],
+      },
+      status: 422,
+      headers: new Headers(),
+    })
+
     renderOwnerPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
 
-    expect(await screen.findByText('Укажите название Типа встречи')).toBeTruthy()
-    expect(createMeetingType).not.toHaveBeenCalled()
+    expect(await screen.findByText('Название должно содержать от 1 до 100 символов')).toBeTruthy()
+    expect(createMeetingType).toHaveBeenCalledWith({
+      name: '',
+      durationMinutes: 30,
+    })
   })
 })
