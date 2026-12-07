@@ -1,12 +1,61 @@
 import { Alert, Button, Container, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { publicMeetingTypesList, type MeetingType } from '../generated/api'
+import {
+  publicMeetingTypesGetAvailability,
+  publicMeetingTypesList,
+  type MeetingType,
+} from '../generated/api'
+
+const moscowDateParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Moscow',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const moscowDateLabel = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+
+const moscowTimeLabel = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function getMoscowDateKey(startsAt: string): string {
+  const dateParts = Object.fromEntries(
+    moscowDateParts.formatToParts(new Date(startsAt)).map(({ type, value }) => [type, value]),
+  )
+
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`
+}
+
+function formatMoscowDate(dateKey: string): string {
+  return moscowDateLabel.format(new Date(`${dateKey}T12:00:00+03:00`))
+}
+
+function formatMoscowTime(startsAt: string): string {
+  return moscowTimeLabel.format(new Date(startsAt))
+}
 
 function ReservationPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [requestNumber, setRequestNumber] = useState(0)
+  const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState('')
+  const [availabilityState, setAvailabilityState] = useState<
+    'idle' | 'loading' | 'loaded' | 'error'
+  >('idle')
+  const [availableStarts, setAvailableStarts] = useState<string[]>([])
+  const [selectedDate, setSelectedDate] = useState('')
+  const [selectedStart, setSelectedStart] = useState('')
+  const [availabilityRequestNumber, setAvailabilityRequestNumber] = useState(0)
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -38,10 +87,74 @@ function ReservationPage() {
     }
   }, [requestNumber])
 
+  useEffect(() => {
+    if (!selectedMeetingTypeId) {
+      return
+    }
+
+    let isCurrentRequest = true
+
+    async function loadAvailability() {
+      setAvailabilityState('loading')
+
+      try {
+        const response = await publicMeetingTypesGetAvailability(selectedMeetingTypeId)
+        if (response.status !== 200 || !('availableStarts' in response.data)) {
+          throw new Error('Meeting type availability request failed')
+        }
+
+        if (isCurrentRequest) {
+          const starts = response.data.availableStarts
+          const dates = starts.map(getMoscowDateKey).sort()
+          setAvailableStarts(starts)
+          setSelectedDate(dates[0] ?? '')
+          setSelectedStart('')
+          setAvailabilityState('loaded')
+        }
+      } catch {
+        if (isCurrentRequest) {
+          setAvailableStarts([])
+          setSelectedDate('')
+          setSelectedStart('')
+          setAvailabilityState('error')
+        }
+      }
+    }
+
+    void loadAvailability()
+
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [selectedMeetingTypeId, availabilityRequestNumber])
+
   function retryLoading() {
     setLoadState('loading')
     setRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
   }
+
+  function selectMeetingType(meetingTypeId: string) {
+    setSelectedMeetingTypeId(meetingTypeId)
+    setAvailabilityState('loading')
+    setAvailableStarts([])
+    setSelectedDate('')
+    setSelectedStart('')
+  }
+
+  function retryAvailability() {
+    setAvailabilityState('loading')
+    setAvailabilityRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
+  }
+
+  const startsByDate = new Map<string, string[]>()
+  for (const startsAt of availableStarts) {
+    const date = getMoscowDateKey(startsAt)
+    const startsForDate = startsByDate.get(date) ?? []
+    startsForDate.push(startsAt)
+    startsByDate.set(date, startsForDate)
+  }
+
+  const selectedDateStarts = startsByDate.get(selectedDate) ?? []
 
   return (
     <Container size="sm" py="xl">
@@ -65,19 +178,92 @@ function ReservationPage() {
           )}
 
           {loadState === 'loaded' && meetingTypes.length > 0 && (
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              {meetingTypes.map((meetingType) => (
-                <Paper key={meetingType.id} withBorder p="md" radius="md">
-                  <Stack gap="xs">
-                    <Title order={2} size="h3">
-                      {meetingType.name}
-                    </Title>
-                    {meetingType.description && <Text>{meetingType.description}</Text>}
-                    <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
+            <>
+              <fieldset>
+                <legend>Выберите Тип встречи</legend>
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  {meetingTypes.map((meetingType) => (
+                    <Paper key={meetingType.id} withBorder p="md" radius="md">
+                      <label>
+                        <input
+                          type="radio"
+                          name="meetingType"
+                          value={meetingType.id}
+                          checked={selectedMeetingTypeId === meetingType.id}
+                          onChange={() => selectMeetingType(meetingType.id)}
+                        />
+                        <Stack gap="xs">
+                          <Title order={2} size="h3">
+                            {meetingType.name}
+                          </Title>
+                          {meetingType.description && <Text>{meetingType.description}</Text>}
+                          <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
+                        </Stack>
+                      </label>
+                    </Paper>
+                  ))}
+                </SimpleGrid>
+              </fieldset>
+
+              {availabilityState === 'loading' && (
+                <Text role="status">Загружаем Доступное время…</Text>
+              )}
+
+              {availabilityState === 'error' && (
+                <Alert color="red" role="alert" title="Не удалось загрузить Доступное время">
+                  <Stack gap="sm" align="flex-start">
+                    <Text>Проверьте соединение и попробуйте ещё раз.</Text>
+                    <Button onClick={retryAvailability}>Повторить загрузку времени</Button>
                   </Stack>
-                </Paper>
-              ))}
-            </SimpleGrid>
+                </Alert>
+              )}
+
+              {availabilityState === 'loaded' && availableStarts.length === 0 && (
+                <Text role="status">На ближайшие 14 дней свободного времени нет.</Text>
+              )}
+
+              {availabilityState === 'loaded' && availableStarts.length > 0 && (
+                <Stack gap="sm">
+                  <label htmlFor="availability-date">Выберите дату</label>
+                  <select
+                    id="availability-date"
+                    value={selectedDate}
+                    onChange={(event) => {
+                      setSelectedDate(event.currentTarget.value)
+                      setSelectedStart('')
+                    }}
+                  >
+                    {[...startsByDate.keys()].sort().map((date) => (
+                      <option key={date} value={date}>
+                        {formatMoscowDate(date)}
+                      </option>
+                    ))}
+                  </select>
+
+                  <fieldset>
+                    <legend>Выберите время</legend>
+                    <SimpleGrid cols={{ base: 2, sm: 4 }}>
+                      {selectedDateStarts.map((startsAt) => {
+                        const time = formatMoscowTime(startsAt)
+
+                        return (
+                          <label key={startsAt}>
+                            <input
+                              type="radio"
+                              name="availableStart"
+                              value={startsAt}
+                              checked={selectedStart === startsAt}
+                              onChange={() => setSelectedStart(startsAt)}
+                            />
+                            {time}
+                          </label>
+                        )
+                      })}
+                    </SimpleGrid>
+                  </fieldset>
+                </Stack>
+              )}
+            </>
           )}
 
           <Button component={Link} to="/owner" variant="subtle">

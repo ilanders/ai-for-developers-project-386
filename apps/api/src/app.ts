@@ -5,6 +5,7 @@ import {
   type MeetingTypeInput,
   type ValidationErrorDetail,
 } from './meeting-types/meeting-type-service.js'
+import { getAvailableStarts } from './meeting-types/availability-service.js'
 
 type RequestError = Error & {
   validation?: FastifySchemaValidationError[]
@@ -19,7 +20,7 @@ function validationErrorResponse(details: ValidationErrorDetail[]) {
   }
 }
 
-export function buildApp() {
+export function buildApp(options: { now?: () => Date } = {}) {
   const app = Fastify({
     logger: true,
     ajv: {
@@ -93,6 +94,37 @@ export function buildApp() {
   )
 
   app.get('/api/public/meeting-types', async () => meetingTypes)
+
+  app.get<{ Params: { meetingTypeId: string } }>(
+    '/api/public/meeting-types/:meetingTypeId/availability',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['meetingTypeId'],
+          properties: {
+            meetingTypeId: { type: 'string', format: 'uuid' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const meetingType = meetingTypes.find(({ id }) => id === request.params.meetingTypeId)
+
+      if (!meetingType) {
+        return reply.code(404).send({
+          code: 'NOT_FOUND',
+          message: 'Тип встречи не найден',
+        })
+      }
+
+      return {
+        meetingTypeId: meetingType.id,
+        availableStarts: getAvailableStarts(meetingType, options.now?.() ?? new Date()),
+      }
+    },
+  )
 
   return app
 }
