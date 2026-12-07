@@ -146,13 +146,72 @@ describe('Guest meeting type list', () => {
       headers: new Headers(),
     })
 
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Выбранное время больше недоступно',
+    )
+    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: '12:00' })).toHaveProperty('checked', false)
+
+    fireEvent.click(screen.getByRole('radio', { name: '12:00' }))
     expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
       'value',
       'anna@example.com',
     )
-    expect(screen.getByRole('radio', { name: '12:00' })).toHaveProperty('checked', true)
+  })
+
+  it('shows a retryable availability error after a conflict without losing the meeting type or contacts', async () => {
+    mockBookableMeeting()
+    getAvailability
+      .mockResolvedValueOnce({
+        data: {
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          availableStarts: ['2026-12-11T12:00:00+03:00'],
+        },
+        status: 200,
+        headers: new Headers(),
+      })
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce({
+        data: {
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          availableStarts: ['2026-12-11T13:00:00+03:00'],
+        },
+        status: 200,
+        headers: new Headers(),
+      })
+    createBooking.mockResolvedValue({
+      data: {
+        code: 'SLOT_UNAVAILABLE',
+        message:
+          'Выбранное время больше недоступно. Обновите список доступного времени и выберите другой вариант',
+      },
+      status: 409,
+      headers: new Headers(),
+    })
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: 'Анна' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'anna@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(await screen.findByText('Не удалось загрузить Доступное время')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку времени' }))
+    fireEvent.click(await screen.findByRole('radio', { name: '13:00' }))
+
+    expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
+      'value',
+      'anna@example.com',
+    )
   })
 
   it('shows server field errors inline without clearing contact values', async () => {
