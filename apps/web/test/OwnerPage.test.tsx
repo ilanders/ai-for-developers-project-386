@@ -86,4 +86,13 @@ describe('Owner meeting type creation', () => {
     expect(nameInput).toHaveProperty('value', '  Консультация  ')
     expect(descriptionInput).toHaveProperty('value', '  Новое описание  ')
   })
+
+  it('shows an inline error for an empty name before submitting', async () => {
+    renderOwnerPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
+
+    expect(await screen.findByText('Укажите название Типа встречи')).toBeTruthy()
+    expect(createMeetingType).not.toHaveBeenCalled()
+  })
 })

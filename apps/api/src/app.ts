@@ -8,6 +8,14 @@ import {
 
 type RequestError = Error & { validation?: FastifySchemaValidationError[] }
 
+function validationErrorResponse(details: ValidationErrorDetail[]) {
+  return {
+    code: 'VALIDATION_ERROR',
+    message: 'Проверьте введённые данные',
+    details,
+  }
+}
+
 export function buildApp() {
   const app = Fastify({
     logger: true,
@@ -35,11 +43,7 @@ export function buildApp() {
         }
       })
 
-      return reply.code(422).send({
-        code: 'VALIDATION_ERROR',
-        message: 'Проверьте введённые данные',
-        details,
-      })
+      return reply.code(422).send(validationErrorResponse(details))
     }
 
     app.log.error(error)
@@ -71,11 +75,7 @@ export function buildApp() {
       const result = createMeetingType(meetingTypes, request.body)
 
       if (result.errors) {
-        return reply.code(422).send({
-          code: 'VALIDATION_ERROR',
-          message: 'Проверьте введённые данные',
-          details: result.errors,
-        })
+        return reply.code(422).send(validationErrorResponse(result.errors))
       }
 
       return reply.code(201).send(result.meetingType)

@@ -34,12 +34,19 @@ function OwnerPage() {
     setFieldErrors({})
     setFormError('')
     setCreatedMeetingType(null)
+
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setFieldErrors({ name: 'Укажите название Типа встречи' })
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
       const trimmedDescription = description.trim()
       const response = await adminMeetingTypesCreate({
-        name: name.trim(),
+        name: trimmedName,
         ...(trimmedDescription ? { description: trimmedDescription } : {}),
         durationMinutes: Number(durationMinutes),
       })
@@ -79,11 +86,10 @@ function OwnerPage() {
         <Stack gap="md">
           <Title order={1}>Создание Типа встречи</Title>
 
-          <form onSubmit={handleSubmit}>
+          <form noValidate onSubmit={handleSubmit}>
             <Stack gap="md">
               <TextInput
                 label="Название"
-                required
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
                 error={fieldErrors.name}
