@@ -1,13 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { publicMeetingTypesGetAvailability, publicMeetingTypesList } from '../src/generated/api'
+import {
+  publicBookingsCreate,
+  publicMeetingTypesGetAvailability,
+  publicMeetingTypesList,
+} from '../src/generated/api'
 
 vi.mock('../src/generated/api', () => ({
+  publicBookingsCreate: vi.fn(),
   publicMeetingTypesGetAvailability: vi.fn(),
   publicMeetingTypesList: vi.fn(),
 }))
 
+const createBooking = vi.mocked(publicBookingsCreate)
 const listMeetingTypes = vi.mocked(publicMeetingTypesList)
 const getAvailability = vi.mocked(publicMeetingTypesGetAvailability)
 
@@ -16,9 +22,207 @@ function renderReservationPage() {
   return render(<App />)
 }
 
+function mockBookableMeeting() {
+  listMeetingTypes.mockResolvedValue({
+    data: [
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        name: 'Консультация',
+        durationMinutes: 45,
+      },
+    ],
+    status: 200,
+    headers: new Headers(),
+  })
+  getAvailability.mockResolvedValue({
+    data: {
+      meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+      availableStarts: ['2026-12-11T12:00:00+03:00'],
+    },
+    status: 200,
+    headers: new Headers(),
+  })
+}
+
 describe('Guest meeting type list', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('creates a booking and shows its confirmation details', async () => {
+    listMeetingTypes.mockResolvedValue({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+    getAvailability.mockResolvedValue({
+      data: {
+        meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+        availableStarts: ['2026-12-11T12:00:00+03:00'],
+      },
+      status: 200,
+      headers: new Headers(),
+    })
+    createBooking.mockResolvedValue({
+      data: {
+        id: '650e8400-e29b-41d4-a716-446655440000',
+        meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+        meetingTypeName: 'Консультация',
+        durationMinutes: 45,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        endsAt: '2026-12-11T12:45:00+03:00',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      },
+      status: 201,
+      headers: new Headers(),
+    })
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: 'Анна' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'anna@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(await screen.findByRole('heading', { name: 'Запись подтверждена' })).toBeTruthy()
+    expect(screen.getByText('Консультация')).toBeTruthy()
+    expect(screen.getByText('11 декабря 2026 г., 12:00')).toBeTruthy()
+    expect(screen.getByText('Анна')).toBeTruthy()
+    expect(screen.getByText('anna@example.com')).toBeTruthy()
+    expect(createBooking).toHaveBeenCalledWith({
+      meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+      startsAt: '2026-12-11T12:00:00+03:00',
+      guestName: 'Анна',
+      guestEmail: 'anna@example.com',
+    })
+  })
+
+  it('disables repeat submission while pending and keeps contacts after a conflict', async () => {
+    let finishBooking: (
+      response: Awaited<ReturnType<typeof publicBookingsCreate>>,
+    ) => void = () => {}
+    mockBookableMeeting()
+    createBooking.mockReturnValue(
+      new Promise((resolve) => {
+        finishBooking = resolve
+      }),
+    )
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: 'Анна' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'anna@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    const pendingButton = screen.getByRole('button', { name: 'Отправляем Запись…' })
+    expect(pendingButton).toHaveProperty('disabled', true)
+    fireEvent.click(pendingButton)
+    expect(createBooking).toHaveBeenCalledTimes(1)
+
+    finishBooking({
+      data: {
+        code: 'SLOT_UNAVAILABLE',
+        message:
+          'Выбранное время больше недоступно. Обновите список доступного времени и выберите другой вариант',
+      },
+      status: 409,
+      headers: new Headers(),
+    })
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
+      'value',
+      'anna@example.com',
+    )
+    expect(screen.getByRole('radio', { name: '12:00' })).toHaveProperty('checked', true)
+  })
+
+  it('shows server field errors inline without clearing contact values', async () => {
+    mockBookableMeeting()
+    createBooking.mockResolvedValue({
+      data: {
+        code: 'VALIDATION_ERROR',
+        message: 'Проверьте введённые данные',
+        details: [
+          { field: 'guestName', message: 'Имя должно содержать от 1 до 100 символов' },
+          { field: 'guestEmail', message: 'Укажите корректный email' },
+        ],
+      },
+      status: 422,
+      headers: new Headers(),
+    })
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: 'Анна' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'anna@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(await screen.findByText('Имя должно содержать от 1 до 100 символов')).toBeTruthy()
+    expect(screen.getByText('Укажите корректный email')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
+      'value',
+      'anna@example.com',
+    )
+  })
+
+  it('restarts the booking flow from the confirmation', async () => {
+    mockBookableMeeting()
+    createBooking.mockResolvedValue({
+      data: {
+        id: '650e8400-e29b-41d4-a716-446655440000',
+        meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+        meetingTypeName: 'Консультация',
+        durationMinutes: 45,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        endsAt: '2026-12-11T12:45:00+03:00',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      },
+      status: 201,
+      headers: new Headers(),
+    })
+
+    renderReservationPage()
+    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
+      target: { value: 'Анна' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: 'anna@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Записаться ещё раз' }))
+
+    expect(screen.queryByRole('heading', { name: 'Запись подтверждена' })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', false)
+    expect(screen.queryByRole('textbox', { name: 'Имя' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Email' })).toBeNull()
   })
 
   it('shows loading before listing meeting details and links to the Owner interface', async () => {
