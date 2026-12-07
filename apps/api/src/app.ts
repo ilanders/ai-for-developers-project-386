@@ -92,5 +92,7 @@ export function buildApp() {
     },
   )
 
+  app.get('/api/public/meeting-types', async () => meetingTypes)
+
   return app
 }
