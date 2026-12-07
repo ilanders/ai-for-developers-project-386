@@ -4,5 +4,5 @@
   "semi": false,
   "singleQuote": true,
   "sortPackageJson": false,
-  "ignorePatterns": ["package-lock.json", "**/dist/**", "**/node_modules/**"]
+  "ignorePatterns": ["/CHANGELOG.md", "package-lock.json", "**/dist/**", "**/node_modules/**"]
 }
