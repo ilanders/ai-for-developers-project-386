@@ -165,7 +165,7 @@ describe('Owner upcoming bookings', () => {
     })
   })
 
-  it('shows upcoming bookings with meeting, Moscow time, and guest details', async () => {
+  it('shows upcoming booking details with Moscow start and end times', async () => {
     listBookings.mockResolvedValue({
       data: [
         {
@@ -186,7 +186,9 @@ describe('Owner upcoming bookings', () => {
     renderOwnerPage()
 
     expect(await screen.findByText('Консультация')).toBeTruthy()
-    expect(screen.getByText('11 декабря 2026 г. в 12:00')).toBeTruthy()
+    expect(screen.getByText('45 минут')).toBeTruthy()
+    expect(screen.getByText('Начало: 11 декабря 2026 г. в 12:00')).toBeTruthy()
+    expect(screen.getByText('Окончание: 11 декабря 2026 г. в 12:45')).toBeTruthy()
     expect(screen.getByText('Анна, anna@example.com')).toBeTruthy()
   })
 

@@ -290,7 +290,9 @@ function OwnerPage() {
                 <Paper key={booking.id} withBorder p="md" radius="md">
                   <Stack gap="xs">
                     <Text fw={600}>{booking.meetingTypeName}</Text>
-                    <Text>{formatMoscowDateTime(booking.startsAt)}</Text>
+                    <Text>{booking.durationMinutes} минут</Text>
+                    <Text>Начало: {formatMoscowDateTime(booking.startsAt)}</Text>
+                    <Text>Окончание: {formatMoscowDateTime(booking.endsAt)}</Text>
                     <Text c="dimmed">
                       {booking.guestName}, {booking.guestEmail}
                     </Text>
