@@ -10,7 +10,6 @@ import {
   Title,
 } from '@mantine/core'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import {
   publicBookingsCreate,
   publicMeetingTypesGetAvailability,
@@ -203,9 +202,9 @@ function ReservationPage() {
         return
       }
 
-      setBookingError('Не удалось создать Запись. Попробуйте ещё раз.')
+      setBookingError('Не удалось создать запись. Попробуйте ещё раз.')
     } catch {
-      setBookingError('Не удалось создать Запись. Проверьте соединение и попробуйте ещё раз.')
+      setBookingError('Не удалось создать запись. Проверьте соединение и попробуйте ещё раз.')
     } finally {
       setIsSubmitting(false)
     }
@@ -253,10 +252,10 @@ function ReservationPage() {
 
           {!booking && (
             <>
-              {loadState === 'loading' && <Text role="status">Загружаем Типы встреч…</Text>}
+              {loadState === 'loading' && <Text role="status">Загружаем типы встреч…</Text>}
 
               {loadState === 'error' && (
-                <Alert color="red" role="alert" title="Не удалось загрузить Типы встреч">
+                <Alert color="red" role="alert" title="Не удалось загрузить типы встреч">
                   <Stack gap="sm" align="flex-start">
                     <Text>Проверьте соединение и попробуйте ещё раз.</Text>
                     <Button onClick={retryLoading}>Повторить загрузку</Button>
@@ -265,13 +264,13 @@ function ReservationPage() {
               )}
 
               {loadState === 'loaded' && meetingTypes.length === 0 && (
-                <Text role="status">Пока нет доступных Типов встречи. Загляните позже.</Text>
+                <Text role="status">Пока нет доступных типов встреч. Загляните позже.</Text>
               )}
 
               {loadState === 'loaded' && meetingTypes.length > 0 && (
                 <>
                   <fieldset>
-                    <legend>Выберите Тип встречи</legend>
+                    <legend>Выберите тип встречи</legend>
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
                       {meetingTypes.map((meetingType) => (
                         <Paper key={meetingType.id} withBorder p="md" radius="md">
@@ -297,11 +296,11 @@ function ReservationPage() {
                   </fieldset>
 
                   {availabilityState === 'loading' && (
-                    <Text role="status">Загружаем Доступное время…</Text>
+                    <Text role="status">Загружаем доступное время…</Text>
                   )}
 
                   {availabilityState === 'error' && (
-                    <Alert color="red" role="alert" title="Не удалось загрузить Доступное время">
+                    <Alert color="red" role="alert" title="Не удалось загрузить доступное время">
                       <Stack gap="sm" align="flex-start">
                         <Text>Проверьте соединение и попробуйте ещё раз.</Text>
                         <Button onClick={retryAvailability}>Повторить загрузку времени</Button>
@@ -361,7 +360,7 @@ function ReservationPage() {
               )}
 
               {bookingError && (
-                <Alert color="red" role="alert" title="Не удалось создать Запись">
+                <Alert color="red" role="alert" title="Не удалось создать запись">
                   {bookingError}
                 </Alert>
               )}
@@ -396,17 +395,13 @@ function ReservationPage() {
                       }}
                     />
                     <Button type="submit" disabled={isSubmitting || !selectedMeetingTypeId}>
-                      {isSubmitting ? 'Отправляем Запись…' : 'Подтвердить запись'}
+                      {isSubmitting ? 'Отправляем запись…' : 'Подтвердить запись'}
                     </Button>
                   </Stack>
                 </form>
               )}
             </>
           )}
-
-          <Button component={Link} to="/owner" variant="subtle">
-            Перейти к интерфейсу Владельца календаря
-          </Button>
         </Stack>
       </Paper>
     </Container>

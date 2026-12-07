@@ -1,4 +1,4 @@
-import { Button, Container, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Button, Container, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import classes from './HomePage.module.css'
 
@@ -25,6 +25,9 @@ function HomePage() {
           <Text className={classes.brand} size="xl" fw={700}>
             Календарь звонков
           </Text>
+          <Anchor component={Link} to="/owner">
+            Интерфейс владельца календаря
+          </Anchor>
         </header>
         <main>
           <section className={classes.hero} aria-labelledby="home-title">

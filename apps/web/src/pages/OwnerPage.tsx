@@ -129,7 +129,7 @@ function OwnerPage() {
         unexpectedError || (response.data.details.length === 0 ? response.data.message : ''),
       )
     } catch {
-      setFormError('Не удалось создать Тип встречи. Повторите попытку.')
+      setFormError('Не удалось создать тип встречи. Повторите попытку.')
     } finally {
       setIsSubmitting(false)
     }
@@ -139,7 +139,7 @@ function OwnerPage() {
     <Container size="sm" py="xl">
       <Paper withBorder p="xl" radius="lg">
         <Stack gap="md">
-          <Title order={1}>Создание Типа встречи</Title>
+          <Title order={1}>Создание типа встречи</Title>
 
           <form noValidate onSubmit={handleSubmit}>
             <Stack gap="md">
@@ -163,7 +163,7 @@ function OwnerPage() {
                 error={fieldErrors.durationMinutes}
               />
               <Button type="submit" loading={isSubmitting}>
-                Создать Тип встречи
+                Создать тип встречи
               </Button>
             </Stack>
           </form>
@@ -183,12 +183,12 @@ function OwnerPage() {
           )}
 
           <Stack gap="sm">
-            <Title order={2}>Предстоящие Записи</Title>
+            <Title order={2}>Предстоящие записи</Title>
 
-            {bookingsState === 'loading' && <Text role="status">Загружаем Записи…</Text>}
+            {bookingsState === 'loading' && <Text role="status">Загружаем записи…</Text>}
 
             {bookingsState === 'error' && (
-              <Alert color="red" role="alert" title="Не удалось загрузить Записи">
+              <Alert color="red" role="alert" title="Не удалось загрузить записи">
                 <Stack gap="sm" align="flex-start">
                   <Text>Проверьте соединение и попробуйте ещё раз.</Text>
                   <Button onClick={retryBookings}>Повторить загрузку записей</Button>
@@ -197,7 +197,7 @@ function OwnerPage() {
             )}
 
             {bookingsState === 'loaded' && bookings.length === 0 && (
-              <Text role="status">Предстоящих Записей пока нет.</Text>
+              <Text role="status">Предстоящих записей пока нет.</Text>
             )}
 
             {bookingsState === 'loaded' &&
