@@ -1,4 +1,5 @@
 import type { MeetingType } from './meeting-type-service.js'
+import type { Booking } from '../bookings/booking-service.js'
 
 const MOSCOW_TIME_ZONE = 'Europe/Moscow'
 const MOSCOW_OFFSET = '+03:00'
@@ -21,7 +22,11 @@ function getMoscowDate(date: Date): string {
   return `${dateParts.year}-${dateParts.month}-${dateParts.day}`
 }
 
-export function getAvailableStarts(meetingType: MeetingType, now: Date): string[] {
+export function getAvailableStarts(
+  meetingType: MeetingType,
+  now: Date,
+  bookings: Booking[] = [],
+): string[] {
   const [year, month, day] = getMoscowDate(now).split('-').map(Number)
   const firstDate = Date.UTC(year!, month! - 1, day!)
   const availableStarts: string[] = []
@@ -45,7 +50,15 @@ export function getAvailableStarts(meetingType: MeetingType, now: Date): string[
       const minutes = String(startMinutes % 60).padStart(2, '0')
       const startsAt = `${calendarDate}T${hours}:${minutes}:00${MOSCOW_OFFSET}`
 
-      if (Date.parse(startsAt) > now.getTime()) {
+      const startsAtTimestamp = Date.parse(startsAt)
+      const endsAtTimestamp = startsAtTimestamp + meetingType.durationMinutes * 60 * 1000
+      const overlapsBooking = bookings.some(
+        (booking) =>
+          startsAtTimestamp < Date.parse(booking.endsAt) &&
+          Date.parse(booking.startsAt) < endsAtTimestamp,
+      )
+
+      if (startsAtTimestamp > now.getTime() && !overlapsBooking) {
         availableStarts.push(startsAt)
       }
     }
