@@ -198,4 +198,27 @@ describe('POST /api/admin/meeting-types', () => {
       await app.close()
     }
   })
+
+  it('keeps malformed JSON as a client error', async () => {
+    const app = buildApp()
+
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        headers: {
+          'content-type': 'application/json',
+        },
+        payload: '{',
+      })
+
+      assert.equal(response.statusCode, 400)
+      assert.deepEqual(response.json(), {
+        code: 'INVALID_REQUEST',
+        message: 'Некорректный запрос',
+      })
+    } finally {
+      await app.close()
+    }
+  })
 })
