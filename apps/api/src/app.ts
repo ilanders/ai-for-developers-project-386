@@ -6,6 +6,7 @@ import {
   type ValidationErrorDetail,
 } from './meeting-types/meeting-type-service.js'
 import { getAvailableStarts } from './meeting-types/availability-service.js'
+import { createBooking, type Booking, type CreateBookingInput } from './bookings/booking-service.js'
 
 type RequestError = Error & {
   validation?: FastifySchemaValidationError[]
@@ -30,6 +31,7 @@ export function buildApp(options: { now?: () => Date } = {}) {
     },
   })
   const meetingTypes: MeetingType[] = []
+  const bookings: Booking[] = []
 
   app.setErrorHandler<RequestError>((error, _request, reply) => {
     if (error.validation) {
@@ -95,6 +97,56 @@ export function buildApp(options: { now?: () => Date } = {}) {
 
   app.get('/api/public/meeting-types', async () => meetingTypes)
 
+  app.post<{ Body: CreateBookingInput }>(
+    '/api/public/bookings',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['meetingTypeId', 'startsAt', 'guestName', 'guestEmail'],
+          properties: {
+            meetingTypeId: { type: 'string', format: 'uuid' },
+            startsAt: { type: 'string', format: 'date-time' },
+            guestName: { type: 'string' },
+            guestEmail: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const meetingType = meetingTypes.find(({ id }) => id === request.body.meetingTypeId)
+
+      if (!meetingType) {
+        return reply.code(404).send({
+          code: 'NOT_FOUND',
+          message: 'Тип встречи не найден',
+        })
+      }
+
+      const result = createBooking(
+        bookings,
+        meetingType,
+        request.body,
+        options.now?.() ?? new Date(),
+      )
+
+      if (result.errors) {
+        return reply.code(422).send(validationErrorResponse(result.errors))
+      }
+
+      if (result.unavailable) {
+        return reply.code(409).send({
+          code: 'SLOT_UNAVAILABLE',
+          message:
+            'Выбранное время больше недоступно. Обновите список доступного времени и выберите другой вариант',
+        })
+      }
+
+      return reply.code(201).send(result.booking)
+    },
+  )
+
   app.get<{ Params: { meetingTypeId: string } }>(
     '/api/public/meeting-types/:meetingTypeId/availability',
     {
@@ -121,7 +173,7 @@ export function buildApp(options: { now?: () => Date } = {}) {
 
       return {
         meetingTypeId: meetingType.id,
-        availableStarts: getAvailableStarts(meetingType, options.now?.() ?? new Date()),
+        availableStarts: getAvailableStarts(meetingType, options.now?.() ?? new Date(), bookings),
       }
     },
   )

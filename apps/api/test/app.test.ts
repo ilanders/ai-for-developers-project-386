@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app.js'
+
+const FIXED_NOW = new Date('2026-12-11T10:15:00+03:00')
+
+type TestBookingInput = {
+  meetingTypeId: string
+  startsAt: string
+  guestName: string
+  guestEmail: string
+}
+
+async function addMeetingType(app: FastifyInstance, name: string, durationMinutes: number) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/admin/meeting-types',
+    payload: { name, durationMinutes },
+  })
+
+  assert.equal(response.statusCode, 201)
+  return response.json()
+}
+
+function createBooking(app: FastifyInstance, payload: TestBookingInput) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/public/bookings',
+    payload,
+  })
+}
 
 describe('GET /health', () => {
   it('returns an OK status', async () => {
@@ -326,6 +355,275 @@ describe('GET /api/public/meeting-types/:meetingTypeId/availability', () => {
         code: 'NOT_FOUND',
         message: 'Тип встречи не найден',
       })
+    } finally {
+      await app.close()
+    }
+  })
+})
+
+describe('POST /api/public/bookings', () => {
+  it('returns field-specific errors for invalid trimmed guest contacts', async () => {
+    const app = buildApp({ now: () => new Date('2026-12-11T10:15:00+03:00') })
+
+    try {
+      const meetingTypeResponse = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: {
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+      })
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId: meetingTypeResponse.json().id,
+          startsAt: '2026-12-11T12:00:00+03:00',
+          guestName: '   ',
+          guestEmail: 'a@.example.com',
+        },
+      })
+
+      assert.equal(response.statusCode, 422)
+      assert.deepEqual(response.json(), {
+        code: 'VALIDATION_ERROR',
+        message: 'Проверьте введённые данные',
+        details: [
+          {
+            field: 'guestName',
+            message: 'Имя должно содержать от 1 до 100 символов',
+          },
+          {
+            field: 'guestEmail',
+            message: 'Укажите корректный email',
+          },
+        ],
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('returns not found when the selected meeting type does not exist', async () => {
+    const app = buildApp()
+
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          startsAt: '2026-12-11T12:00:00+03:00',
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        },
+      })
+
+      assert.equal(response.statusCode, 404)
+      assert.deepEqual(response.json(), {
+        code: 'NOT_FOUND',
+        message: 'Тип встречи не найден',
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('creates a normalized booking snapshot with Moscow timestamps', async () => {
+    const now = new Date('2026-12-11T10:15:00+03:00')
+    const app = buildApp({ now: () => now })
+
+    try {
+      const meetingTypeResponse = await app.inject({
+        method: 'POST',
+        url: '/api/admin/meeting-types',
+        payload: {
+          name: 'Консультация',
+          durationMinutes: 45,
+        },
+      })
+      const meetingTypeId = meetingTypeResponse.json().id
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/public/bookings',
+        payload: {
+          meetingTypeId,
+          startsAt: '2026-12-11T12:00:00+03:00',
+          guestName: '  Анна  ',
+          guestEmail: '  Anna@Example.com  ',
+        },
+      })
+
+      assert.equal(response.statusCode, 201)
+      const { id, ...booking } = response.json()
+      assert.match(id, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i)
+      assert.deepEqual(booking, {
+        meetingTypeId,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 45,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        endsAt: '2026-12-11T12:45:00+03:00',
+        guestName: 'Анна',
+        guestEmail: 'Anna@Example.com',
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('returns a conflict without another guest’s data when a start is unavailable', async () => {
+    const app = buildApp({ now: () => FIXED_NOW })
+
+    try {
+      const meetingType = await addMeetingType(app, 'Консультация', 45)
+      const payload = {
+        meetingTypeId: meetingType.id,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      }
+
+      assert.equal((await createBooking(app, payload)).statusCode, 201)
+
+      const duplicateResponse = await createBooking(app, {
+        ...payload,
+        guestName: 'Борис',
+        guestEmail: 'boris@example.com',
+      })
+
+      assert.equal(duplicateResponse.statusCode, 409)
+      assert.deepEqual(duplicateResponse.json(), {
+        code: 'SLOT_UNAVAILABLE',
+        message:
+          'Выбранное время больше недоступно. Обновите список доступного времени и выберите другой вариант',
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('rejects elapsed or otherwise unavailable starts', async () => {
+    const app = buildApp({ now: () => FIXED_NOW })
+
+    try {
+      const meetingType = await addMeetingType(app, 'Консультация', 45)
+
+      for (const startsAt of ['2026-12-11T09:00:00+03:00', '2026-12-11T12:15:00+03:00']) {
+        const response = await createBooking(app, {
+          meetingTypeId: meetingType.id,
+          startsAt,
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        })
+
+        assert.equal(response.statusCode, 409)
+        assert.equal(response.json().code, 'SLOT_UNAVAILABLE')
+      }
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('prevents cross-type overlaps while allowing adjacent intervals', async () => {
+    const app = buildApp({ now: () => FIXED_NOW })
+
+    try {
+      const longMeeting = await addMeetingType(app, 'Консультация', 45)
+      const shortMeeting = await addMeetingType(app, 'Короткая встреча', 30)
+      const quarterHourMeeting = await addMeetingType(app, 'Короткий звонок', 15)
+
+      assert.equal(
+        (
+          await createBooking(app, {
+            meetingTypeId: longMeeting.id,
+            startsAt: '2026-12-11T12:00:00+03:00',
+            guestName: 'Анна',
+            guestEmail: 'anna@example.com',
+          })
+        ).statusCode,
+        201,
+      )
+
+      const overlappingResponse = await createBooking(app, {
+        meetingTypeId: shortMeeting.id,
+        startsAt: '2026-12-11T12:30:00+03:00',
+        guestName: 'Борис',
+        guestEmail: 'boris@example.com',
+      })
+      assert.equal(overlappingResponse.statusCode, 409)
+
+      const adjacentResponse = await createBooking(app, {
+        meetingTypeId: quarterHourMeeting.id,
+        startsAt: '2026-12-11T12:45:00+03:00',
+        guestName: 'Вера',
+        guestEmail: 'vera@example.com',
+      })
+      assert.equal(adjacentResponse.statusCode, 201)
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('allows only one simultaneous booking for overlapping requests', async () => {
+    const app = buildApp({ now: () => FIXED_NOW })
+
+    try {
+      const meetingType = await addMeetingType(app, 'Консультация', 45)
+      const responses = await Promise.all(
+        Array.from({ length: 5 }, (_, index) =>
+          createBooking(app, {
+            meetingTypeId: meetingType.id,
+            startsAt: '2026-12-11T12:00:00+03:00',
+            guestName: `Гость ${index}`,
+            guestEmail: `guest${index}@example.com`,
+          }),
+        ),
+      )
+
+      assert.equal(responses.filter(({ statusCode }) => statusCode === 201).length, 1)
+      const conflicts = responses.filter(({ statusCode }) => statusCode === 409)
+      assert.equal(conflicts.length, 4)
+      assert.ok(
+        conflicts.every(
+          ({ json }) =>
+            Object.keys(json()).sort().join(',') === 'code,message' &&
+            json().code === 'SLOT_UNAVAILABLE',
+        ),
+      )
+    } finally {
+      await app.close()
+    }
+  })
+})
+
+describe('GET /api/public/meeting-types/:meetingTypeId/availability with bookings', () => {
+  it('filters starts overlapping bookings of every meeting type', async () => {
+    const app = buildApp({ now: () => FIXED_NOW })
+
+    try {
+      const longMeeting = await addMeetingType(app, 'Консультация', 45)
+      const shortMeeting = await addMeetingType(app, 'Короткая встреча', 30)
+      const bookingResponse = await createBooking(app, {
+        meetingTypeId: longMeeting.id,
+        startsAt: '2026-12-11T12:00:00+03:00',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      })
+      assert.equal(bookingResponse.statusCode, 201)
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/public/meeting-types/${shortMeeting.id}/availability`,
+      })
+      const { availableStarts } = response.json()
+
+      assert.equal(response.statusCode, 200)
+      assert.ok(!availableStarts.includes('2026-12-11T12:00:00+03:00'))
+      assert.ok(!availableStarts.includes('2026-12-11T12:30:00+03:00'))
+      assert.ok(availableStarts.includes('2026-12-11T13:00:00+03:00'))
     } finally {
       await app.close()
     }
