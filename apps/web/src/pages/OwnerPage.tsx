@@ -34,20 +34,12 @@ function OwnerPage() {
     setFieldErrors({})
     setFormError('')
     setCreatedMeetingType(null)
-
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      setFieldErrors({ name: 'Укажите название Типа встречи' })
-      return
-    }
-
     setIsSubmitting(true)
 
     try {
-      const trimmedDescription = description.trim()
       const response = await adminMeetingTypesCreate({
-        name: trimmedName,
-        ...(trimmedDescription ? { description: trimmedDescription } : {}),
+        name,
+        ...(description ? { description } : {}),
         durationMinutes: Number(durationMinutes),
       })
 
