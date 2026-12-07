@@ -75,6 +75,39 @@ describe('Owner meeting type creation', () => {
     expect(screen.getByText('Обсуждение задачи')).toBeTruthy()
   })
 
+  it('keeps a created meeting type visible if the initial list request later fails', async () => {
+    let rejectListRequest: (error: Error) => void = () => {}
+    listMeetingTypes.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectListRequest = reject
+        }),
+    )
+    createMeetingType.mockResolvedValue({
+      data: {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        name: 'Консультация',
+        durationMinutes: 45,
+      },
+      status: 201,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Название' }), {
+      target: { value: 'Консультация' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+    expect(await screen.findByText('Консультация')).toBeTruthy()
+    rejectListRequest(new Error('List request failed'))
+
+    expect(
+      await screen.findByRole('alert', { name: 'Не удалось загрузить Типы встреч' }),
+    ).toBeTruthy()
+    expect(screen.getByText('Консультация')).toBeTruthy()
+  })
+
   it('shows server validation next to the field and retains entered values', async () => {
     createMeetingType.mockResolvedValue({
       data: {

@@ -255,7 +255,7 @@ function OwnerPage() {
               <Text role="status">Типов встреч пока нет.</Text>
             )}
 
-            {meetingTypesState === 'loaded' &&
+            {meetingTypes.length > 0 &&
               meetingTypes.map((meetingType) => (
                 <Paper key={meetingType.id} withBorder p="md" radius="md">
                   <Stack gap="xs">
