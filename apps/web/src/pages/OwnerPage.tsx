@@ -17,22 +17,9 @@ import {
   type Booking,
   type MeetingType,
 } from '../generated/api'
+import { formatMoscowDateTime } from '../lib/moscow-time'
 
 const durationOptions = Array.from({ length: 12 }, (_, index) => String((index + 1) * 15))
-
-const moscowDateTimeLabel = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Europe/Moscow',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-function formatMoscowDateTime(startsAt: string): string {
-  return moscowDateTimeLabel.format(new Date(startsAt))
-}
 
 function OwnerPage() {
   const [name, setName] = useState('')
@@ -85,6 +72,25 @@ function OwnerPage() {
     event.preventDefault()
 
     if (isSubmitting) {
+      return
+    }
+
+    const trimmedName = name.trim()
+    const trimmedDescription = description.trim()
+    const clientErrors: Record<string, string> = {}
+
+    if (trimmedName.length < 1 || trimmedName.length > 100) {
+      clientErrors.name = 'Название должно содержать от 1 до 100 символов'
+    }
+
+    if (trimmedDescription.length > 1000) {
+      clientErrors.description = 'Описание не должно превышать 1000 символов'
+    }
+
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors)
+      setFormError('')
+      setCreatedMeetingType(null)
       return
     }
 

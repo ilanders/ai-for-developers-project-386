@@ -70,18 +70,27 @@ export function createBooking(
     return { errors }
   }
 
-  if (!getAvailableStarts(meetingType, now, bookings).includes(input.startsAt)) {
+  if (!Number.isFinite(Date.parse(input.startsAt))) {
     return { unavailable: true }
   }
 
-  const startsAtTimestamp = Date.parse(input.startsAt)
+  const requestedStart = Date.parse(input.startsAt)
+  const matchingStart = getAvailableStarts(meetingType, now, bookings).find(
+    (startsAt) => Date.parse(startsAt) === requestedStart,
+  )
+
+  if (!matchingStart) {
+    return { unavailable: true }
+  }
+
+  const startsAtTimestamp = Date.parse(matchingStart)
   const endsAtTimestamp = startsAtTimestamp + meetingType.durationMinutes * 60 * 1000
   const booking: Booking = {
     id: randomUUID(),
     meetingTypeId: meetingType.id,
     meetingTypeName: meetingType.name,
     durationMinutes: meetingType.durationMinutes,
-    startsAt: input.startsAt,
+    startsAt: matchingStart,
     endsAt: formatMoscowTimestamp(endsAtTimestamp),
     guestName,
     guestEmail,

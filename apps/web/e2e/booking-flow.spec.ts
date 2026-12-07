@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('Owner creates a meeting type, Guest books it, and Owner sees the booking', async ({
   page,
 }) => {
-  const meetingTypeName = 'E2E Консультация'
+  const meetingTypeName = `E2E Консультация ${Date.now()}`
   const guestName = 'Анна'
   const guestEmail = 'anna@example.com'
 
