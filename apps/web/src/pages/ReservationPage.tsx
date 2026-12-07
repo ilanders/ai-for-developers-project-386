@@ -1,9 +1,21 @@
-import { Alert, Button, Container, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import {
+  Alert,
+  Button,
+  Container,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  publicBookingsCreate,
   publicMeetingTypesGetAvailability,
   publicMeetingTypesList,
+  type Booking,
   type MeetingType,
 } from '../generated/api'
 
@@ -28,6 +40,13 @@ const moscowTimeLabel = new Intl.DateTimeFormat('ru-RU', {
   hourCycle: 'h23',
 })
 
+const moscowConfirmationDateLabel = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
 function getMoscowDateKey(startsAt: string): string {
   const dateParts = Object.fromEntries(
     moscowDateParts.formatToParts(new Date(startsAt)).map(({ type, value }) => [type, value]),
@@ -44,6 +63,12 @@ function formatMoscowTime(startsAt: string): string {
   return moscowTimeLabel.format(new Date(startsAt))
 }
 
+function formatMoscowDateTime(startsAt: string): string {
+  const date = new Date(startsAt)
+
+  return `${moscowConfirmationDateLabel.format(date)}, ${formatMoscowTime(startsAt)}`
+}
+
 function ReservationPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading')
@@ -56,6 +81,12 @@ function ReservationPage() {
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedStart, setSelectedStart] = useState('')
   const [availabilityRequestNumber, setAvailabilityRequestNumber] = useState(0)
+  const [guestName, setGuestName] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<{ guestName?: string; guestEmail?: string }>({})
+  const [bookingError, setBookingError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [booking, setBooking] = useState<Booking | null>(null)
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -139,11 +170,73 @@ function ReservationPage() {
     setAvailableStarts([])
     setSelectedDate('')
     setSelectedStart('')
+    setFieldErrors({})
+    setBookingError('')
   }
 
   function retryAvailability() {
     setAvailabilityState('loading')
     setAvailabilityRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
+  }
+
+  async function submitBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedMeetingTypeId || !selectedStart || isSubmitting) {
+      return
+    }
+
+    setIsSubmitting(true)
+    setFieldErrors({})
+    setBookingError('')
+
+    try {
+      const response = await publicBookingsCreate({
+        meetingTypeId: selectedMeetingTypeId,
+        startsAt: selectedStart,
+        guestName,
+        guestEmail,
+      })
+
+      if (response.status === 201) {
+        setBooking(response.data)
+        return
+      }
+
+      if (response.status === 422) {
+        const errors: { guestName?: string; guestEmail?: string } = {}
+        for (const detail of response.data.details) {
+          if (detail.field === 'guestName' || detail.field === 'guestEmail') {
+            errors[detail.field] = detail.message
+          }
+        }
+        setFieldErrors(errors)
+        return
+      }
+
+      if (response.status === 409) {
+        setBookingError(response.data.message)
+        return
+      }
+
+      setBookingError('Не удалось создать Запись. Попробуйте ещё раз.')
+    } catch {
+      setBookingError('Не удалось создать Запись. Проверьте соединение и попробуйте ещё раз.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  function restartBooking() {
+    setBooking(null)
+    setSelectedMeetingTypeId('')
+    setAvailabilityState('idle')
+    setAvailableStarts([])
+    setSelectedDate('')
+    setSelectedStart('')
+    setGuestName('')
+    setGuestEmail('')
+    setFieldErrors({})
+    setBookingError('')
   }
 
   const startsByDate = new Map<string, string[]>()
@@ -162,106 +255,162 @@ function ReservationPage() {
         <Stack gap="md">
           <Title order={1}>Запись на встречу</Title>
 
-          {loadState === 'loading' && <Text role="status">Загружаем Типы встреч…</Text>}
-
-          {loadState === 'error' && (
-            <Alert color="red" role="alert" title="Не удалось загрузить Типы встреч">
-              <Stack gap="sm" align="flex-start">
-                <Text>Проверьте соединение и попробуйте ещё раз.</Text>
-                <Button onClick={retryLoading}>Повторить загрузку</Button>
-              </Stack>
-            </Alert>
+          {booking && (
+            <Stack gap="sm" role="status">
+              <Title order={2}>Запись подтверждена</Title>
+              <Text>{booking.meetingTypeName}</Text>
+              <Text>{formatMoscowDateTime(booking.startsAt)}</Text>
+              <Text>{booking.guestName}</Text>
+              <Text>{booking.guestEmail}</Text>
+              <Button onClick={restartBooking}>Записаться ещё раз</Button>
+            </Stack>
           )}
 
-          {loadState === 'loaded' && meetingTypes.length === 0 && (
-            <Text role="status">Пока нет доступных Типов встречи. Загляните позже.</Text>
-          )}
-
-          {loadState === 'loaded' && meetingTypes.length > 0 && (
+          {!booking && (
             <>
-              <fieldset>
-                <legend>Выберите Тип встречи</legend>
-                <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                  {meetingTypes.map((meetingType) => (
-                    <Paper key={meetingType.id} withBorder p="md" radius="md">
-                      <label>
-                        <input
-                          type="radio"
-                          name="meetingType"
-                          value={meetingType.id}
-                          checked={selectedMeetingTypeId === meetingType.id}
-                          onChange={() => selectMeetingType(meetingType.id)}
-                        />
-                        <Stack gap="xs">
-                          <Title order={2} size="h3">
-                            {meetingType.name}
-                          </Title>
-                          {meetingType.description && <Text>{meetingType.description}</Text>}
-                          <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
-                        </Stack>
-                      </label>
-                    </Paper>
-                  ))}
-                </SimpleGrid>
-              </fieldset>
+              {loadState === 'loading' && <Text role="status">Загружаем Типы встреч…</Text>}
 
-              {availabilityState === 'loading' && (
-                <Text role="status">Загружаем Доступное время…</Text>
-              )}
-
-              {availabilityState === 'error' && (
-                <Alert color="red" role="alert" title="Не удалось загрузить Доступное время">
+              {loadState === 'error' && (
+                <Alert color="red" role="alert" title="Не удалось загрузить Типы встреч">
                   <Stack gap="sm" align="flex-start">
                     <Text>Проверьте соединение и попробуйте ещё раз.</Text>
-                    <Button onClick={retryAvailability}>Повторить загрузку времени</Button>
+                    <Button onClick={retryLoading}>Повторить загрузку</Button>
                   </Stack>
                 </Alert>
               )}
 
-              {availabilityState === 'loaded' && availableStarts.length === 0 && (
-                <Text role="status">На ближайшие 14 дней свободного времени нет.</Text>
+              {loadState === 'loaded' && meetingTypes.length === 0 && (
+                <Text role="status">Пока нет доступных Типов встречи. Загляните позже.</Text>
               )}
 
-              {availabilityState === 'loaded' && availableStarts.length > 0 && (
-                <Stack gap="sm">
-                  <label htmlFor="availability-date">Выберите дату</label>
-                  <select
-                    id="availability-date"
-                    value={selectedDate}
-                    onChange={(event) => {
-                      setSelectedDate(event.currentTarget.value)
-                      setSelectedStart('')
-                    }}
-                  >
-                    {[...startsByDate.keys()].sort().map((date) => (
-                      <option key={date} value={date}>
-                        {formatMoscowDate(date)}
-                      </option>
-                    ))}
-                  </select>
-
+              {loadState === 'loaded' && meetingTypes.length > 0 && (
+                <>
                   <fieldset>
-                    <legend>Выберите время</legend>
-                    <SimpleGrid cols={{ base: 2, sm: 4 }}>
-                      {selectedDateStarts.map((startsAt) => {
-                        const time = formatMoscowTime(startsAt)
-
-                        return (
-                          <label key={startsAt}>
+                    <legend>Выберите Тип встречи</legend>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                      {meetingTypes.map((meetingType) => (
+                        <Paper key={meetingType.id} withBorder p="md" radius="md">
+                          <label>
                             <input
                               type="radio"
-                              name="availableStart"
-                              value={startsAt}
-                              checked={selectedStart === startsAt}
-                              onChange={() => setSelectedStart(startsAt)}
+                              name="meetingType"
+                              value={meetingType.id}
+                              checked={selectedMeetingTypeId === meetingType.id}
+                              onChange={() => selectMeetingType(meetingType.id)}
                             />
-                            {time}
+                            <Stack gap="xs">
+                              <Title order={2} size="h3">
+                                {meetingType.name}
+                              </Title>
+                              {meetingType.description && <Text>{meetingType.description}</Text>}
+                              <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
+                            </Stack>
                           </label>
-                        )
-                      })}
+                        </Paper>
+                      ))}
                     </SimpleGrid>
                   </fieldset>
-                </Stack>
+
+                  {availabilityState === 'loading' && (
+                    <Text role="status">Загружаем Доступное время…</Text>
+                  )}
+
+                  {availabilityState === 'error' && (
+                    <Alert color="red" role="alert" title="Не удалось загрузить Доступное время">
+                      <Stack gap="sm" align="flex-start">
+                        <Text>Проверьте соединение и попробуйте ещё раз.</Text>
+                        <Button onClick={retryAvailability}>Повторить загрузку времени</Button>
+                      </Stack>
+                    </Alert>
+                  )}
+
+                  {availabilityState === 'loaded' && availableStarts.length === 0 && (
+                    <Text role="status">На ближайшие 14 дней свободного времени нет.</Text>
+                  )}
+
+                  {availabilityState === 'loaded' && availableStarts.length > 0 && (
+                    <Stack gap="sm">
+                      <label htmlFor="availability-date">Выберите дату</label>
+                      <select
+                        id="availability-date"
+                        value={selectedDate}
+                        onChange={(event) => {
+                          setSelectedDate(event.currentTarget.value)
+                          setSelectedStart('')
+                        }}
+                      >
+                        {[...startsByDate.keys()].sort().map((date) => (
+                          <option key={date} value={date}>
+                            {formatMoscowDate(date)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <fieldset>
+                        <legend>Выберите время</legend>
+                        <SimpleGrid cols={{ base: 2, sm: 4 }}>
+                          {selectedDateStarts.map((startsAt) => {
+                            const time = formatMoscowTime(startsAt)
+
+                            return (
+                              <label key={startsAt}>
+                                <input
+                                  type="radio"
+                                  name="availableStart"
+                                  value={startsAt}
+                                  checked={selectedStart === startsAt}
+                                  onChange={() => setSelectedStart(startsAt)}
+                                />
+                                {time}
+                              </label>
+                            )
+                          })}
+                        </SimpleGrid>
+                      </fieldset>
+                    </Stack>
+                  )}
+                </>
+              )}
+
+              {!booking && selectedStart && (
+                <form onSubmit={submitBooking}>
+                  <Stack gap="sm">
+                    <Title order={2}>Ваши контакты</Title>
+                    <TextInput
+                      label="Имя"
+                      value={guestName}
+                      maxLength={100}
+                      required
+                      disabled={isSubmitting}
+                      error={fieldErrors.guestName}
+                      onChange={(event) => {
+                        setGuestName(event.currentTarget.value)
+                        setFieldErrors((current) => ({ ...current, guestName: undefined }))
+                      }}
+                    />
+                    <TextInput
+                      label="Email"
+                      type="email"
+                      value={guestEmail}
+                      maxLength={254}
+                      required
+                      disabled={isSubmitting}
+                      error={fieldErrors.guestEmail}
+                      onChange={(event) => {
+                        setGuestEmail(event.currentTarget.value)
+                        setFieldErrors((current) => ({ ...current, guestEmail: undefined }))
+                      }}
+                    />
+                    {bookingError && (
+                      <Alert color="red" role="alert" title="Не удалось создать Запись">
+                        {bookingError}
+                      </Alert>
+                    )}
+                    <Button type="submit" disabled={isSubmitting || !selectedMeetingTypeId}>
+                      {isSubmitting ? 'Отправляем Запись…' : 'Подтвердить запись'}
+                    </Button>
+                  </Stack>
+                </form>
               )}
             </>
           )}
