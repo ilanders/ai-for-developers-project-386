@@ -85,8 +85,8 @@ describe('Guest meeting type list', () => {
     })
 
     renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
       target: { value: 'Анна' },
@@ -133,8 +133,8 @@ describe('Guest meeting type list', () => {
     )
 
     renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
       target: { value: 'Анна' },
     })
@@ -145,9 +145,9 @@ describe('Guest meeting type list', () => {
 
     const pendingButton = screen.getByRole('button', { name: 'Отправляем запись…' })
     expect(pendingButton).toHaveProperty('disabled', true)
-    expect(screen.getByRole('radio', { name: /Консультация/ }).matches(':disabled')).toBe(true)
-    expect(screen.getByRole('combobox', { name: 'Выберите дату' }).matches(':disabled')).toBe(true)
-    expect(screen.getByRole('radio', { name: '12:45' }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /Консультация/ }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /11 дек/ }).matches(':disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: '12:45' }).matches(':disabled')).toBe(true)
     fireEvent.click(pendingButton)
     expect(createBooking).toHaveBeenCalledTimes(1)
 
@@ -164,13 +164,15 @@ describe('Guest meeting type list', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Выбранное время больше недоступно',
     )
-    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
-    expect(screen.getByRole('radio', { name: '12:00' })).toHaveProperty('checked', false)
-    expect(screen.getByRole('radio', { name: /Консультация/ }).matches(':disabled')).toBe(false)
-    expect(screen.getByRole('combobox', { name: 'Выберите дату' }).matches(':disabled')).toBe(false)
-    expect(screen.getByRole('radio', { name: '12:00' }).matches(':disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: /Консультация/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(screen.getByRole('button', { name: '12:00' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('button', { name: /Консультация/ }).matches(':disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: /11 дек/ }).matches(':disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: '12:00' }).matches(':disabled')).toBe(false)
 
-    fireEvent.click(screen.getByRole('radio', { name: '12:00' }))
+    fireEvent.click(screen.getByRole('button', { name: '12:00' }))
     expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
       'value',
@@ -209,8 +211,8 @@ describe('Guest meeting type list', () => {
     })
 
     renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
       target: { value: 'Анна' },
     })
@@ -220,10 +222,12 @@ describe('Guest meeting type list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
 
     expect(await screen.findByText('Не удалось загрузить доступное время')).toBeTruthy()
-    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
+    expect(screen.getByRole('button', { name: /Консультация/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку времени' }))
-    fireEvent.click(await screen.findByRole('radio', { name: '13:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: '13:00' }))
 
     expect(screen.getByRole('textbox', { name: 'Имя' })).toHaveProperty('value', 'Анна')
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveProperty(
@@ -248,8 +252,8 @@ describe('Guest meeting type list', () => {
     })
 
     renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
       target: { value: 'Анна' },
     })
@@ -285,8 +289,8 @@ describe('Guest meeting type list', () => {
     })
 
     renderReservationPage()
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
       target: { value: 'Анна' },
     })
@@ -297,7 +301,9 @@ describe('Guest meeting type list', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Записаться ещё раз' }))
 
     expect(screen.queryByRole('heading', { name: 'Запись подтверждена' })).toBeNull()
-    expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', false)
+    expect(screen.getByRole('button', { name: /Консультация/ }).getAttribute('aria-pressed')).toBe(
+      'false',
+    )
     expect(screen.queryByRole('textbox', { name: 'Имя' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Email' })).toBeNull()
   })
@@ -412,20 +418,21 @@ describe('Guest meeting type list', () => {
 
     renderReservationPage()
 
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
 
-    const dateSelect = await screen.findByRole('combobox', { name: 'Выберите дату' })
-    expect(dateSelect).toHaveProperty('value', '2026-12-07')
-    expect(dateSelect.querySelectorAll('option')).toHaveLength(2)
-    expect(await screen.findByRole('radio', { name: '09:00' })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: '09:45' })).toBeTruthy()
+    const firstDate = await screen.findByRole('button', { name: /7 дек/ })
+    const secondDate = screen.getByRole('button', { name: /9 дек/ })
+    expect(firstDate.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '09:00' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '09:45' })).toBeTruthy()
 
-    fireEvent.change(dateSelect, { target: { value: '2026-12-09' } })
-    expect(await screen.findByRole('radio', { name: '10:30' })).toBeTruthy()
-    expect(screen.queryByRole('radio', { name: '09:00' })).toBeNull()
+    fireEvent.click(secondDate)
+    expect(secondDate.getAttribute('aria-pressed')).toBe('true')
+    expect(await screen.findByRole('button', { name: '10:30' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '09:00' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('radio', { name: '10:30' }))
-    expect(screen.getByRole('radio', { name: '10:30' })).toHaveProperty('checked', true)
+    fireEvent.click(screen.getByRole('button', { name: '10:30' }))
+    expect(screen.getByRole('button', { name: '10:30' }).getAttribute('aria-pressed')).toBe('true')
     expect(getAvailability).toHaveBeenCalledWith('550e8400-e29b-41d4-a716-446655440000')
   })
 
@@ -466,15 +473,15 @@ describe('Guest meeting type list', () => {
 
     renderReservationPage()
 
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    fireEvent.click(await screen.findByRole('radio', { name: '09:45' }))
-    fireEvent.click(screen.getByRole('radio', { name: /Знакомство/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '09:45' }))
+    fireEvent.click(screen.getByRole('button', { name: /Знакомство/ }))
 
-    const dateSelect = await screen.findByRole('combobox', { name: 'Выберите дату' })
-    expect(dateSelect).toHaveProperty('value', '2026-12-10')
-    expect(dateSelect.querySelectorAll('option')).toHaveLength(1)
-    expect(screen.getByRole('radio', { name: '11:00' })).toHaveProperty('checked', false)
-    expect(screen.queryByRole('radio', { name: '09:45' })).toBeNull()
+    expect(
+      (await screen.findByRole('button', { name: /10 дек/ })).getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(screen.getByRole('button', { name: '11:00' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByRole('button', { name: '09:45' })).toBeNull()
     expect(getAvailability).toHaveBeenNthCalledWith(1, '550e8400-e29b-41d4-a716-446655440000')
     expect(getAvailability).toHaveBeenNthCalledWith(2, '650e8400-e29b-41d4-a716-446655440000')
   })
@@ -509,7 +516,7 @@ describe('Guest meeting type list', () => {
 
     renderReservationPage()
 
-    fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
     expect(screen.getByRole('status').textContent).toContain('Загружаем доступное время')
 
     rejectAvailability(new Error('Network unavailable'))
@@ -534,8 +541,8 @@ describe('Guest contact validation', () => {
       mockBookableMeeting()
 
       renderReservationPage()
-      fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-      fireEvent.click(await screen.findByRole('radio', { name: '12:00' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
+      fireEvent.click(await screen.findByRole('button', { name: '12:00' }))
       fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), {
         target: { value: '   ' },
       })

@@ -7,11 +7,11 @@ const moscowDateParts = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
-const moscowDateLabel = new Intl.DateTimeFormat('ru-RU', {
+const moscowDateButtonLabel = new Intl.DateTimeFormat('ru-RU', {
   timeZone: MOSCOW_TIME_ZONE,
   weekday: 'long',
   day: 'numeric',
-  month: 'long',
+  month: 'short',
 })
 
 const moscowTimeLabel = new Intl.DateTimeFormat('ru-RU', {
@@ -39,8 +39,20 @@ export function getMoscowDateKey(instant: string): string {
   return `${dateParts.year}-${dateParts.month}-${dateParts.day}`
 }
 
-export function formatMoscowDate(dateKey: string): string {
-  return moscowDateLabel.format(new Date(`${dateKey}T12:00:00+03:00`))
+export function formatMoscowDateButtonLabel(dateKey: string): {
+  weekday: string
+  dayAndMonth: string
+} {
+  const parts = Object.fromEntries(
+    moscowDateButtonLabel
+      .formatToParts(new Date(`${dateKey}T12:00:00+03:00`))
+      .map(({ type, value }) => [type, value]),
+  )
+
+  return {
+    weekday: parts.weekday!,
+    dayAndMonth: `${parts.day} ${parts.month}`,
+  }
 }
 
 export function formatMoscowTime(instant: string): string {

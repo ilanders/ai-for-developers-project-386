@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   Title,
+  UnstyledButton,
 } from '@mantine/core'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -18,11 +19,12 @@ import {
   type MeetingType,
 } from '../generated/api'
 import {
-  formatMoscowDate,
+  formatMoscowDateButtonLabel,
   formatMoscowDateTime,
   formatMoscowTime,
   getMoscowDateKey,
 } from '../lib/moscow-time'
+import classes from './ReservationPage.module.css'
 
 const EMAIL_PATTERN =
   /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i
@@ -235,8 +237,8 @@ function ReservationPage() {
 
   return (
     <Container size="sm" py="xl">
-      <Paper withBorder p="xl" radius="lg">
-        <Stack gap="md">
+      <Paper className={classes.bookingCard} withBorder p="xl" radius="lg">
+        <Stack gap="xl">
           <Title order={1}>Запись на встречу</Title>
 
           {booking && (
@@ -269,31 +271,43 @@ function ReservationPage() {
 
               {loadState === 'loaded' && meetingTypes.length > 0 && (
                 <>
-                  <fieldset disabled={isSubmitting}>
-                    <legend>Выберите тип встречи</legend>
+                  <section
+                    className={classes.selectionSection}
+                    aria-labelledby="meeting-type-title"
+                  >
+                    <Text id="meeting-type-title" className={classes.sectionLabel}>
+                      Выберите тип встречи
+                    </Text>
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                      {meetingTypes.map((meetingType) => (
-                        <Paper key={meetingType.id} withBorder p="md" radius="md">
-                          <label>
-                            <input
-                              type="radio"
-                              name="meetingType"
-                              value={meetingType.id}
-                              checked={selectedMeetingTypeId === meetingType.id}
-                              onChange={() => selectMeetingType(meetingType.id)}
-                            />
-                            <Stack gap="xs">
-                              <Title order={2} size="h3">
+                      {meetingTypes.map((meetingType) => {
+                        const isSelected = selectedMeetingTypeId === meetingType.id
+
+                        return (
+                          <UnstyledButton
+                            key={meetingType.id}
+                            type="button"
+                            className={classes.meetingTypeCard}
+                            data-selected={isSelected || undefined}
+                            aria-pressed={isSelected}
+                            disabled={isSubmitting}
+                            onClick={() => selectMeetingType(meetingType.id)}
+                          >
+                            <span className={classes.meetingTypeContent}>
+                              <Title component="span" order={2} size="h3">
                                 {meetingType.name}
                               </Title>
-                              {meetingType.description && <Text>{meetingType.description}</Text>}
-                              <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
-                            </Stack>
-                          </label>
-                        </Paper>
-                      ))}
+                              {meetingType.description && (
+                                <Text component="span">{meetingType.description}</Text>
+                              )}
+                              <Text component="span" c="dimmed">
+                                {meetingType.durationMinutes} минут
+                              </Text>
+                            </span>
+                          </UnstyledButton>
+                        )
+                      })}
                     </SimpleGrid>
-                  </fieldset>
+                  </section>
 
                   {availabilityState === 'loading' && (
                     <Text role="status">Загружаем доступное время…</Text>
@@ -313,48 +327,72 @@ function ReservationPage() {
                   )}
 
                   {availabilityState === 'loaded' && availableStarts.length > 0 && (
-                    <Stack gap="sm">
-                      <label htmlFor="availability-date">Выберите дату</label>
-                      <select
-                        id="availability-date"
-                        value={selectedDate}
-                        disabled={isSubmitting}
-                        onChange={(event) => {
-                          setSelectedDate(event.currentTarget.value)
-                          setSelectedStart('')
-                        }}
-                      >
-                        {[...startsByDate.keys()].sort().map((date) => (
-                          <option key={date} value={date}>
-                            {formatMoscowDate(date)}
-                          </option>
-                        ))}
-                      </select>
-
-                      <fieldset disabled={isSubmitting}>
-                        <legend>Выберите время</legend>
-                        <SimpleGrid cols={{ base: 2, sm: 4 }}>
-                          {selectedDateStarts.map((startsAt) => {
-                            const time = formatMoscowTime(startsAt)
+                    <Stack gap="lg">
+                      <section className={classes.selectionSection} aria-labelledby="date-title">
+                        <Text id="date-title" className={classes.sectionLabel}>
+                          Выберите дату
+                        </Text>
+                        <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="sm">
+                          {[...startsByDate.keys()].sort().map((date) => {
+                            const dateLabel = formatMoscowDateButtonLabel(date)
+                            const isSelected = selectedDate === date
 
                             return (
-                              <label key={startsAt}>
-                                <input
-                                  type="radio"
-                                  name="availableStart"
-                                  value={startsAt}
-                                  checked={selectedStart === startsAt}
-                                  onChange={() => {
-                                    setSelectedStart(startsAt)
-                                    setBookingError('')
-                                  }}
-                                />
-                                {time}
-                              </label>
+                              <UnstyledButton
+                                key={date}
+                                type="button"
+                                className={classes.dateButton}
+                                data-selected={isSelected || undefined}
+                                aria-pressed={isSelected}
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  setSelectedDate(date)
+                                  setSelectedStart('')
+                                }}
+                              >
+                                <Text component="span" size="xs" className={classes.dateWeekday}>
+                                  {dateLabel.weekday}
+                                </Text>
+                                <Text component="span" fw={600}>
+                                  {dateLabel.dayAndMonth}
+                                </Text>
+                              </UnstyledButton>
                             )
                           })}
                         </SimpleGrid>
-                      </fieldset>
+                        <Text size="sm" c="dimmed">
+                          Показаны только даты со свободным временем
+                        </Text>
+                      </section>
+
+                      <section className={classes.selectionSection} aria-labelledby="time-title">
+                        <Text id="time-title" className={classes.sectionLabel}>
+                          Выберите время
+                        </Text>
+                        <SimpleGrid cols={{ base: 3, sm: 4 }} spacing="sm">
+                          {selectedDateStarts.map((startsAt) => {
+                            const time = formatMoscowTime(startsAt)
+                            const isSelected = selectedStart === startsAt
+
+                            return (
+                              <UnstyledButton
+                                key={startsAt}
+                                type="button"
+                                className={classes.timeButton}
+                                data-selected={isSelected || undefined}
+                                aria-pressed={isSelected}
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  setSelectedStart(startsAt)
+                                  setBookingError('')
+                                }}
+                              >
+                                {time}
+                              </UnstyledButton>
+                            )
+                          })}
+                        </SimpleGrid>
+                      </section>
                     </Stack>
                   )}
                 </>
@@ -393,7 +431,11 @@ function ReservationPage() {
                         setFieldErrors((current) => ({ ...current, guestEmail: undefined }))
                       }}
                     />
-                    <Button type="submit" disabled={isSubmitting || !selectedMeetingTypeId}>
+                    <Button
+                      type="submit"
+                      fullWidth
+                      disabled={isSubmitting || !selectedMeetingTypeId}
+                    >
                       {isSubmitting ? 'Отправляем запись…' : 'Подтвердить запись'}
                     </Button>
                   </Stack>
