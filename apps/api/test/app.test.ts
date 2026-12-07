@@ -709,7 +709,7 @@ describe('GET /api/admin/bookings', () => {
 })
 
 describe('POST /api/public/bookings time normalization', () => {
-  it('accepts an equivalent RFC 3339 instant and stores it with the Moscow offset', async () => {
+  it('rejects timestamps that do not use the Moscow offset', async () => {
     const app = buildApp({ now: () => new Date('2026-12-11T09:00:00+03:00') })
 
     try {
@@ -719,20 +719,21 @@ describe('POST /api/public/bookings time normalization', () => {
         payload: { name: 'Консультация', durationMinutes: 45 },
       })
 
-      const response = await app.inject({
-        method: 'POST',
-        url: '/api/public/bookings',
-        payload: {
-          meetingTypeId: meetingTypeResponse.json().id,
-          startsAt: '2026-12-11T09:00:00Z',
-          guestName: 'Анна',
-          guestEmail: 'anna@example.com',
-        },
-      })
+      for (const startsAt of ['2026-12-11T09:00:00Z', '2026-12-11T11:00:00+02:00']) {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/api/public/bookings',
+          payload: {
+            meetingTypeId: meetingTypeResponse.json().id,
+            startsAt,
+            guestName: 'Анна',
+            guestEmail: 'anna@example.com',
+          },
+        })
 
-      assert.equal(response.statusCode, 201)
-      assert.equal(response.json().startsAt, '2026-12-11T12:00:00+03:00')
-      assert.equal(response.json().endsAt, '2026-12-11T12:45:00+03:00')
+        assert.equal(response.statusCode, 409, `startsAt=${startsAt}`)
+        assert.equal(response.json().code, 'SLOT_UNAVAILABLE', `startsAt=${startsAt}`)
+      }
     } finally {
       await app.close()
     }
