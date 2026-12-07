@@ -1,7 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const API_URL = 'http://127.0.0.1:3000'
-const WEB_URL = 'http://127.0.0.1:5173'
+const HOST = '127.0.0.1'
+const API_PORT = 13000
+const WEB_PORT = 15173
+const API_URL = `http://${HOST}:${API_PORT}`
+const WEB_URL = `http://${HOST}:${WEB_PORT}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -20,14 +23,16 @@ export default defineConfig({
       command: 'npm run dev --workspace=@ai-calendar/api',
       url: `${API_URL}/health`,
       cwd: '../..',
-      reuseExistingServer: !process.env.CI,
+      env: { HOST, PORT: String(API_PORT) },
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
-      command: 'npm run dev --workspace=@ai-calendar/web -- --port 5173 --strictPort',
+      command: `npm run dev --workspace=@ai-calendar/web -- --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       cwd: '../..',
-      reuseExistingServer: !process.env.CI,
+      env: { API_PROXY_TARGET: API_URL },
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],

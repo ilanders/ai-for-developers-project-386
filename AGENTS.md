@@ -9,7 +9,7 @@
 
 ## Tooling
 
-- Use the pinned Node/npm versions in `mise.toml` and the root `package.json`. Run `mise run install` after checkout.
+- Use the pinned Node/npm versions in `mise.toml` and the root `package.json`. Run `mise run install` after checkout and install Chromium as shown in the README.
 - Run both apps with `mise run dev`; use `mise run dev:api` or `mise run dev:web` for one app.
 - Run every quality gate with `mise run check` before completing a change; CI runs the same command. Individual tasks: `mise run test`, `mise run lint`, `mise run typecheck`, and `mise run build`.
 - Run the compiled API with `mise run start:api` after building.
