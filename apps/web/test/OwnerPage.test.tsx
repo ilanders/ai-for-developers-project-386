@@ -49,7 +49,7 @@ describe('Owner meeting type creation', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Длительность, минут' }), {
       target: { value: '45' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
 
     await waitFor(() => {
       expect(createMeetingType).toHaveBeenCalledWith({
@@ -87,7 +87,7 @@ describe('Owner meeting type creation', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Длительность, минут' }), {
       target: { value: '45' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
 
     expect(await screen.findByText('Тип встречи с таким названием уже существует')).toBeTruthy()
     expect(createMeetingType).toHaveBeenCalledWith({
@@ -102,7 +102,7 @@ describe('Owner meeting type creation', () => {
   it('validates an empty name on the client without calling the API', async () => {
     renderOwnerPage()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Создать Тип встречи' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
 
     expect(await screen.findByText('Название должно содержать от 1 до 100 символов')).toBeTruthy()
     expect(createMeetingType).not.toHaveBeenCalled()
@@ -168,7 +168,7 @@ describe('Owner upcoming bookings', () => {
     })
 
     renderOwnerPage()
-    expect(await screen.findByText('Не удалось загрузить Записи')).toBeTruthy()
+    expect(await screen.findByText('Не удалось загрузить записи')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку записей' }))
     expect(await screen.findByText('Знакомство')).toBeTruthy()

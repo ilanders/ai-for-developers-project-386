@@ -131,7 +131,7 @@ describe('Guest meeting type list', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
 
-    const pendingButton = screen.getByRole('button', { name: 'Отправляем Запись…' })
+    const pendingButton = screen.getByRole('button', { name: 'Отправляем запись…' })
     expect(pendingButton).toHaveProperty('disabled', true)
     fireEvent.click(pendingButton)
     expect(createBooking).toHaveBeenCalledTimes(1)
@@ -201,7 +201,7 @@ describe('Guest meeting type list', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
 
-    expect(await screen.findByText('Не удалось загрузить Доступное время')).toBeTruthy()
+    expect(await screen.findByText('Не удалось загрузить доступное время')).toBeTruthy()
     expect(screen.getByRole('radio', { name: /Консультация/ })).toHaveProperty('checked', true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку времени' }))
@@ -322,8 +322,8 @@ describe('Guest meeting type list', () => {
     expect(screen.getByText('Знакомство')).toBeTruthy()
     expect(screen.getByText('30 минут')).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Перейти к интерфейсу Владельца календаря' }),
-    ).toHaveProperty('pathname', '/owner')
+      screen.queryByRole('link', { name: 'Перейти к интерфейсу владельца календаря' }),
+    ).toBeNull()
   })
 
   it('explains when there are no meeting types', async () => {
@@ -336,12 +336,10 @@ describe('Guest meeting type list', () => {
     renderReservationPage()
 
     expect(
-      await screen.findByText('Пока нет доступных Типов встречи. Загляните позже.'),
+      await screen.findByText('Пока нет доступных типов встреч. Загляните позже.'),
     ).toBeTruthy()
     expect(screen.queryByText('Загружаем Типы встреч…')).toBeNull()
-    expect(
-      screen.getByRole('link', { name: 'Перейти к интерфейсу Владельца календаря' }),
-    ).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Интерфейс владельца календаря' })).toBeNull()
   })
 
   it('offers retry after a load error and displays the fetched meeting types', async () => {
@@ -494,7 +492,7 @@ describe('Guest meeting type list', () => {
     renderReservationPage()
 
     fireEvent.click(await screen.findByRole('radio', { name: /Консультация/ }))
-    expect(screen.getByRole('status').textContent).toContain('Загружаем Доступное время')
+    expect(screen.getByRole('status').textContent).toContain('Загружаем доступное время')
 
     rejectAvailability(new Error('Network unavailable'))
     expect(await screen.findByRole('alert')).toBeTruthy()
@@ -502,7 +500,7 @@ describe('Guest meeting type list', () => {
 
     expect(await screen.findByText('На ближайшие 14 дней свободного времени нет.')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByText('Загружаем Доступное время…')).toBeNull()
+    expect(screen.queryByText('Загружаем доступное время…')).toBeNull()
     expect(getAvailability).toHaveBeenCalledTimes(2)
   })
 })
