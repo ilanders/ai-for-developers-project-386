@@ -237,8 +237,10 @@ function OwnerPage() {
             </Alert>
           )}
 
-          <Stack gap="sm">
-            <Title order={2}>Типы встреч</Title>
+          <Stack component="section" aria-labelledby="meeting-types-heading" gap="sm">
+            <Title id="meeting-types-heading" order={2}>
+              Типы встреч
+            </Title>
 
             {meetingTypesState === 'loading' && <Text role="status">Загружаем типы встреч…</Text>}
 
@@ -255,16 +257,24 @@ function OwnerPage() {
               <Text role="status">Типов встреч пока нет.</Text>
             )}
 
-            {meetingTypes.length > 0 &&
-              meetingTypes.map((meetingType) => (
-                <Paper key={meetingType.id} withBorder p="md" radius="md">
-                  <Stack gap="xs">
-                    <Text fw={600}>{meetingType.name}</Text>
-                    <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
-                    {meetingType.description && <Text>{meetingType.description}</Text>}
-                  </Stack>
-                </Paper>
-              ))}
+            {meetingTypes.length > 0 && (
+              <Stack
+                component="ul"
+                aria-labelledby="meeting-types-heading"
+                gap="sm"
+                style={{ listStyle: 'none', margin: 0, padding: 0 }}
+              >
+                {meetingTypes.map((meetingType) => (
+                  <Paper key={meetingType.id} component="li" withBorder p="md" radius="md">
+                    <Stack gap="xs">
+                      <Text fw={600}>{meetingType.name}</Text>
+                      <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
+                      {meetingType.description && <Text>{meetingType.description}</Text>}
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            )}
           </Stack>
 
           <Stack gap="sm">
