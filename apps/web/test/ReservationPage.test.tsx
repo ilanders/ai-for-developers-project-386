@@ -391,7 +391,7 @@ describe('Guest meeting type list', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('groups available starts by Moscow date and lets the Guest choose a date and start', async () => {
+  it('shows only available weekday choices and lets the Guest choose a time on the booking page', async () => {
     listMeetingTypes.mockResolvedValue({
       data: [
         {
@@ -420,19 +420,25 @@ describe('Guest meeting type list', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Консультация/ }))
 
-    const firstDate = await screen.findByRole('button', { name: /7 дек/ })
-    const secondDate = screen.getByRole('button', { name: /9 дек/ })
-    expect(firstDate.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: '09:00' })).toBeTruthy()
+    const monday = await screen.findByRole('button', { name: /понедельник.*7 дек/ })
+    const wednesday = screen.getByRole('button', { name: /среда.*9 дек/ })
+    expect(screen.queryByRole('button', { name: /вторник.*8 дек/ })).toBeNull()
+    expect(screen.getByText('Показаны только даты со свободным временем')).toBeTruthy()
+    expect(monday.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '09:00' }).getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByRole('button', { name: '09:45' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '10:30' })).toBeNull()
 
-    fireEvent.click(secondDate)
-    expect(secondDate.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(wednesday)
+    expect(monday.getAttribute('aria-pressed')).toBe('false')
+    expect(wednesday.getAttribute('aria-pressed')).toBe('true')
     expect(await screen.findByRole('button', { name: '10:30' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '09:00' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '10:30' }))
     expect(screen.getByRole('button', { name: '10:30' }).getAttribute('aria-pressed')).toBe('true')
+    expect(await screen.findByRole('heading', { name: 'Ваши контакты' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/booking')
     expect(getAvailability).toHaveBeenCalledWith('550e8400-e29b-41d4-a716-446655440000')
   })
 
