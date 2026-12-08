@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
 
-const app = buildApp()
+const webRoot = fileURLToPath(new URL('../../web/dist', import.meta.url))
+const app = buildApp(existsSync(webRoot) ? { staticRoot: webRoot } : {})
 const port = Number(process.env.PORT ?? 3000)
 const host = process.env.HOST ?? '127.0.0.1'
 
