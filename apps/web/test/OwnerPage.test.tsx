@@ -1,15 +1,21 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { adminBookingsList, adminMeetingTypesCreate } from '../src/generated/api'
+import {
+  adminBookingsList,
+  adminMeetingTypesCreate,
+  publicMeetingTypesList,
+} from '../src/generated/api'
 
 vi.mock('../src/generated/api', () => ({
   adminBookingsList: vi.fn(),
   adminMeetingTypesCreate: vi.fn(),
+  publicMeetingTypesList: vi.fn(),
 }))
 
 const createMeetingType = vi.mocked(adminMeetingTypesCreate)
 const listBookings = vi.mocked(adminBookingsList)
+const listMeetingTypes = vi.mocked(publicMeetingTypesList)
 
 function renderOwnerPage() {
   window.history.replaceState({}, '', '/owner')
@@ -19,6 +25,11 @@ function renderOwnerPage() {
 describe('Owner meeting type creation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listMeetingTypes.mockResolvedValue({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
     listBookings.mockResolvedValue({
       data: [],
       status: 200,
@@ -58,7 +69,42 @@ describe('Owner meeting type creation', () => {
         durationMinutes: 45,
       })
     })
-    expect(await screen.findByText('Тип встречи создан')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Типы встреч' })).toBeTruthy()
+    expect(await screen.findByText('Консультация')).toBeTruthy()
+    expect(screen.getByText('45 минут')).toBeTruthy()
+    expect(screen.getByText('Обсуждение задачи')).toBeTruthy()
+  })
+
+  it('keeps a created meeting type visible if the initial list request later fails', async () => {
+    let rejectListRequest: (error: Error) => void = () => {}
+    listMeetingTypes.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectListRequest = reject
+        }),
+    )
+    createMeetingType.mockResolvedValue({
+      data: {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        name: 'Консультация',
+        durationMinutes: 45,
+      },
+      status: 201,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Название' }), {
+      target: { value: 'Консультация' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+    expect(await screen.findByText('Консультация')).toBeTruthy()
+    rejectListRequest(new Error('List request failed'))
+
+    expect(
+      await screen.findByRole('alert', { name: 'Не удалось загрузить Типы встреч' }),
+    ).toBeTruthy()
     expect(screen.getByText('Консультация')).toBeTruthy()
   })
 
@@ -112,9 +158,14 @@ describe('Owner meeting type creation', () => {
 describe('Owner upcoming bookings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listMeetingTypes.mockResolvedValue({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
   })
 
-  it('shows upcoming bookings with meeting, Moscow time, and guest details', async () => {
+  it('shows upcoming booking details with Moscow start and end times', async () => {
     listBookings.mockResolvedValue({
       data: [
         {
@@ -135,7 +186,9 @@ describe('Owner upcoming bookings', () => {
     renderOwnerPage()
 
     expect(await screen.findByText('Консультация')).toBeTruthy()
-    expect(screen.getByText('11 декабря 2026 г. в 12:00')).toBeTruthy()
+    expect(screen.getByText('45 минут')).toBeTruthy()
+    expect(screen.getByText('Начало: 11 декабря 2026 г. в 12:00')).toBeTruthy()
+    expect(screen.getByText('Окончание: 11 декабря 2026 г. в 12:45')).toBeTruthy()
     expect(screen.getByText('Анна, anna@example.com')).toBeTruthy()
   })
 

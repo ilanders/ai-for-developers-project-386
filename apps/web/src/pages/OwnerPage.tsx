@@ -14,6 +14,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   adminBookingsList,
   adminMeetingTypesCreate,
+  publicMeetingTypesList,
   type Booking,
   type MeetingType,
 } from '../generated/api'
@@ -27,11 +28,57 @@ function OwnerPage() {
   const [durationMinutes, setDurationMinutes] = useState('30')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
-  const [createdMeetingType, setCreatedMeetingType] = useState<MeetingType | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
+  const [meetingTypesState, setMeetingTypesState] = useState<'loading' | 'loaded' | 'error'>(
+    'loading',
+  )
+  const [meetingTypesRequestNumber, setMeetingTypesRequestNumber] = useState(0)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [bookingsState, setBookingsState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [bookingsRequestNumber, setBookingsRequestNumber] = useState(0)
+
+  useEffect(() => {
+    let isCurrentRequest = true
+
+    async function loadMeetingTypes() {
+      setMeetingTypesState('loading')
+
+      try {
+        const response = await publicMeetingTypesList()
+        if (response.status !== 200) {
+          throw new Error('Meeting types request failed')
+        }
+
+        if (isCurrentRequest) {
+          setMeetingTypes((currentMeetingTypes) => {
+            const mergedMeetingTypes = new Map(
+              response.data.map((meetingType) => [meetingType.id, meetingType]),
+            )
+
+            for (const meetingType of currentMeetingTypes) {
+              if (!mergedMeetingTypes.has(meetingType.id)) {
+                mergedMeetingTypes.set(meetingType.id, meetingType)
+              }
+            }
+
+            return [...mergedMeetingTypes.values()]
+          })
+          setMeetingTypesState('loaded')
+        }
+      } catch {
+        if (isCurrentRequest) {
+          setMeetingTypesState('error')
+        }
+      }
+    }
+
+    void loadMeetingTypes()
+
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [meetingTypesRequestNumber])
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -63,6 +110,11 @@ function OwnerPage() {
     }
   }, [bookingsRequestNumber])
 
+  function retryMeetingTypes() {
+    setMeetingTypesState('loading')
+    setMeetingTypesRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
+  }
+
   function retryBookings() {
     setBookingsState('loading')
     setBookingsRequestNumber((currentRequestNumber) => currentRequestNumber + 1)
@@ -90,13 +142,11 @@ function OwnerPage() {
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors)
       setFormError('')
-      setCreatedMeetingType(null)
       return
     }
 
     setFieldErrors({})
     setFormError('')
-    setCreatedMeetingType(null)
     setIsSubmitting(true)
 
     try {
@@ -107,7 +157,20 @@ function OwnerPage() {
       })
 
       if (response.status === 201) {
-        setCreatedMeetingType(response.data)
+        setMeetingTypes((currentMeetingTypes) => {
+          const existingIndex = currentMeetingTypes.findIndex(
+            (meetingType) => meetingType.id === response.data.id,
+          )
+
+          if (existingIndex === -1) {
+            return [...currentMeetingTypes, response.data]
+          }
+
+          return currentMeetingTypes.map((meetingType) =>
+            meetingType.id === response.data.id ? response.data : meetingType,
+          )
+        })
+        setMeetingTypesState('loaded')
         setName('')
         setDescription('')
         setDurationMinutes('30')
@@ -174,13 +237,35 @@ function OwnerPage() {
             </Alert>
           )}
 
-          {createdMeetingType && (
-            <Alert color="green" role="status" title="Тип встречи создан">
-              <Text>{createdMeetingType.name}</Text>
-              <Text>{createdMeetingType.durationMinutes} минут</Text>
-              {createdMeetingType.description && <Text>{createdMeetingType.description}</Text>}
-            </Alert>
-          )}
+          <Stack gap="sm">
+            <Title order={2}>Типы встреч</Title>
+
+            {meetingTypesState === 'loading' && <Text role="status">Загружаем типы встреч…</Text>}
+
+            {meetingTypesState === 'error' && (
+              <Alert color="red" role="alert" title="Не удалось загрузить Типы встреч">
+                <Stack gap="sm" align="flex-start">
+                  <Text>Проверьте соединение и попробуйте ещё раз.</Text>
+                  <Button onClick={retryMeetingTypes}>Повторить загрузку Типов встреч</Button>
+                </Stack>
+              </Alert>
+            )}
+
+            {meetingTypesState === 'loaded' && meetingTypes.length === 0 && (
+              <Text role="status">Типов встреч пока нет.</Text>
+            )}
+
+            {meetingTypes.length > 0 &&
+              meetingTypes.map((meetingType) => (
+                <Paper key={meetingType.id} withBorder p="md" radius="md">
+                  <Stack gap="xs">
+                    <Text fw={600}>{meetingType.name}</Text>
+                    <Text c="dimmed">{meetingType.durationMinutes} минут</Text>
+                    {meetingType.description && <Text>{meetingType.description}</Text>}
+                  </Stack>
+                </Paper>
+              ))}
+          </Stack>
 
           <Stack gap="sm">
             <Title order={2}>Предстоящие записи</Title>
@@ -205,7 +290,9 @@ function OwnerPage() {
                 <Paper key={booking.id} withBorder p="md" radius="md">
                   <Stack gap="xs">
                     <Text fw={600}>{booking.meetingTypeName}</Text>
-                    <Text>{formatMoscowDateTime(booking.startsAt)}</Text>
+                    <Text>{booking.durationMinutes} минут</Text>
+                    <Text>Начало: {formatMoscowDateTime(booking.startsAt)}</Text>
+                    <Text>Окончание: {formatMoscowDateTime(booking.endsAt)}</Text>
                     <Text c="dimmed">
                       {booking.guestName}, {booking.guestEmail}
                     </Text>

@@ -13,15 +13,15 @@ test('Owner creates a meeting type, Guest books it, and Owner sees the booking',
   await page.getByRole('combobox', { name: 'Длительность, минут' }).selectOption('45')
   await page.getByRole('button', { name: 'Создать Тип встречи' }).click()
 
-  await expect(page.getByText('Тип встречи создан')).toBeVisible()
+  await expect(page.getByText(meetingTypeName)).toBeVisible()
 
   await page.goto('/booking')
 
-  await page.getByRole('radio', { name: new RegExp(meetingTypeName) }).check()
+  await page.getByRole('button', { name: new RegExp(meetingTypeName) }).click()
 
-  const timeChoices = page.getByRole('group', { name: 'Выберите время' }).getByRole('radio')
+  const timeChoices = page.getByRole('button', { name: /^\d{2}:\d{2}$/ })
   await expect(timeChoices.first()).toBeVisible()
-  await timeChoices.first().check()
+  await timeChoices.first().click()
 
   const nameInput = page.getByRole('textbox', { name: 'Имя' })
   const emailInput = page.getByRole('textbox', { name: 'Email' })
