@@ -1,4 +1,5 @@
 import Fastify, { type FastifySchemaValidationError } from 'fastify'
+import fastifyStatic from '@fastify/static'
 import {
   createMeetingType,
   type MeetingType,
@@ -7,6 +8,11 @@ import {
 } from './meeting-types/meeting-type-service.js'
 import { getAvailableStarts } from './meeting-types/availability-service.js'
 import { createBooking, type Booking, type CreateBookingInput } from './bookings/booking-service.js'
+
+type AppOptions = {
+  now?: () => Date
+  staticRoot?: string
+}
 
 type RequestError = Error & {
   validation?: FastifySchemaValidationError[]
@@ -21,7 +27,7 @@ function validationErrorResponse(details: ValidationErrorDetail[]) {
   }
 }
 
-export function buildApp(options: { now?: () => Date } = {}) {
+export function buildApp(options: AppOptions = {}) {
   const app = Fastify({
     logger: true,
     ajv: {
@@ -185,6 +191,24 @@ export function buildApp(options: { now?: () => Date } = {}) {
       }
     },
   )
+
+  if (options.staticRoot) {
+    app.register(fastifyStatic, {
+      root: options.staticRoot,
+      prefix: '/',
+    })
+
+    app.setNotFoundHandler((request, reply) => {
+      if (request.method === 'GET' && request.headers.accept?.includes('text/html')) {
+        return reply.sendFile('index.html', { maxAge: 0, immutable: false })
+      }
+
+      return reply.code(404).send({
+        code: 'NOT_FOUND',
+        message: 'Маршрут не найден',
+      })
+    })
+  }
 
   return app
 }
