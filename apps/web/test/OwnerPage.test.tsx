@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import {
@@ -73,6 +73,106 @@ describe('Owner meeting type creation', () => {
     expect(await screen.findByText('Консультация')).toBeTruthy()
     expect(screen.getByText('45 минут')).toBeTruthy()
     expect(screen.getByText('Обсуждение задачи')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows all existing meeting types, including optional descriptions, before upcoming bookings', async () => {
+    listMeetingTypes.mockResolvedValue({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Консультация',
+          description: 'Обсуждение задачи',
+          durationMinutes: 45,
+        },
+        {
+          id: '650e8400-e29b-41d4-a716-446655440001',
+          name: 'Знакомство',
+          durationMinutes: 30,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+    listBookings.mockResolvedValue({
+      data: [
+        {
+          id: '750e8400-e29b-41d4-a716-446655440000',
+          meetingTypeId: '550e8400-e29b-41d4-a716-446655440000',
+          meetingTypeName: 'Консультация',
+          durationMinutes: 45,
+          startsAt: '2026-12-11T12:00:00+03:00',
+          endsAt: '2026-12-11T12:45:00+03:00',
+          guestName: 'Анна',
+          guestEmail: 'anna@example.com',
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+
+    const meetingTypesList = await screen.findByRole('list', { name: 'Типы встреч' })
+    expect(within(meetingTypesList).getByText('Консультация')).toBeTruthy()
+    expect(within(meetingTypesList).getByText('45 минут')).toBeTruthy()
+    expect(within(meetingTypesList).getByText('Обсуждение задачи')).toBeTruthy()
+    expect(within(meetingTypesList).getByText('Знакомство')).toBeTruthy()
+    expect(within(meetingTypesList).getByText('30 минут')).toBeTruthy()
+    expect(within(meetingTypesList).queryByText('Предстоящих записей пока нет.')).toBeNull()
+
+    const upcomingBookingsHeading = screen.getByRole('heading', { name: 'Предстоящие записи' })
+    expect(
+      meetingTypesList.compareDocumentPosition(upcomingBookingsHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('distinguishes loading and empty meeting type lists', async () => {
+    let resolveListRequest: (
+      response: Awaited<ReturnType<typeof publicMeetingTypesList>>,
+    ) => void = () => {}
+    listMeetingTypes.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveListRequest = resolve
+        }),
+    )
+
+    renderOwnerPage()
+
+    expect(screen.getByText('Загружаем типы встреч…')).toBeTruthy()
+    resolveListRequest({
+      data: [],
+      status: 200,
+      headers: new Headers(),
+    })
+    expect(await screen.findByText('Типов встреч пока нет.')).toBeTruthy()
+  })
+
+  it('explains a meeting type list error and allows retrying', async () => {
+    listMeetingTypes.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce({
+      data: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          name: 'Знакомство',
+          durationMinutes: 30,
+        },
+      ],
+      status: 200,
+      headers: new Headers(),
+    })
+
+    renderOwnerPage()
+
+    expect(
+      await screen.findByRole('alert', { name: 'Не удалось загрузить Типы встреч' }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку Типов встреч' }))
+
+    const meetingTypesList = await screen.findByRole('list', { name: 'Типы встреч' })
+    expect(within(meetingTypesList).getByText('Знакомство')).toBeTruthy()
+    expect(listMeetingTypes).toHaveBeenCalledTimes(2)
   })
 
   it('keeps a created meeting type visible if the initial list request later fails', async () => {
