@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0](https://github.com/ilanders/ai-for-developers-project-386/compare/v0.0.1...v0.1.0) (2026-12-08)
+
+
+### Features
+
+* **deploy:** containerize and publish the app ([#43](https://github.com/ilanders/ai-for-developers-project-386/issues/43)) ([#44](https://github.com/ilanders/ai-for-developers-project-386/issues/44)) ([9192e24](https://github.com/ilanders/ai-for-developers-project-386/commit/9192e2411330ca381a0e5bbb484d798eecf9de70))
+* **web:** show meeting types and verify guest choices ([#37](https://github.com/ilanders/ai-for-developers-project-386/issues/37), [#39](https://github.com/ilanders/ai-for-developers-project-386/issues/39)) ([#42](https://github.com/ilanders/ai-for-developers-project-386/issues/42)) ([b4c43a5](https://github.com/ilanders/ai-for-developers-project-386/commit/b4c43a5491695ec57b6a3df461dc5ae304b92ef4))
+
+
+### Bug Fixes
+
+* **devx:** skip checks when deleting remote branches ([a5bcd00](https://github.com/ilanders/ai-for-developers-project-386/commit/a5bcd00b407d8bbf5021cb3ff97be9d3eed9dc91))
+
 ## 0.0.1 (2026-12-08)
 
 
