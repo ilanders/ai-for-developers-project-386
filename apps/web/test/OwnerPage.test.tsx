@@ -17,6 +17,17 @@ const createMeetingType = vi.mocked(adminMeetingTypesCreate)
 const listBookings = vi.mocked(adminBookingsList)
 const listMeetingTypes = vi.mocked(publicMeetingTypesList)
 
+function createDeferred<T>() {
+  let resolvePromise: (value: T | PromiseLike<T>) => void = () => {}
+  let rejectPromise: (reason?: unknown) => void = () => {}
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePromise = resolve
+    rejectPromise = reject
+  })
+
+  return { promise, resolve: resolvePromise, reject: rejectPromise }
+}
+
 function renderOwnerPage() {
   window.history.replaceState({}, '', '/owner')
   return render(<App />)
@@ -129,20 +140,13 @@ describe('Owner meeting type creation', () => {
   })
 
   it('distinguishes loading and empty meeting type lists', async () => {
-    let resolveListRequest: (
-      response: Awaited<ReturnType<typeof publicMeetingTypesList>>,
-    ) => void = () => {}
-    listMeetingTypes.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveListRequest = resolve
-        }),
-    )
+    const listRequest = createDeferred<Awaited<ReturnType<typeof publicMeetingTypesList>>>()
+    listMeetingTypes.mockReturnValue(listRequest.promise)
 
     renderOwnerPage()
 
     expect(screen.getByText('Загружаем типы встреч…')).toBeTruthy()
-    resolveListRequest({
+    listRequest.resolve({
       data: [],
       status: 200,
       headers: new Headers(),
@@ -176,13 +180,8 @@ describe('Owner meeting type creation', () => {
   })
 
   it('keeps a created meeting type visible if the initial list request later fails', async () => {
-    let rejectListRequest: (error: Error) => void = () => {}
-    listMeetingTypes.mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectListRequest = reject
-        }),
-    )
+    const listRequest = createDeferred<Awaited<ReturnType<typeof publicMeetingTypesList>>>()
+    listMeetingTypes.mockReturnValue(listRequest.promise)
     createMeetingType.mockResolvedValue({
       data: {
         id: '550e8400-e29b-41d4-a716-446655440000',
@@ -200,7 +199,7 @@ describe('Owner meeting type creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
 
     expect(await screen.findByText('Консультация')).toBeTruthy()
-    rejectListRequest(new Error('List request failed'))
+    listRequest.reject(new Error('List request failed'))
 
     expect(
       await screen.findByRole('alert', { name: 'Не удалось загрузить Типы встреч' }),
